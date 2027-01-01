@@ -1,0 +1,1 @@
+Première version de Glossarium : connecte-toi avec ton compte Nextcloud pour retrouver ton vocabulaire anglais et commencer tes révisions.

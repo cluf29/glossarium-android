@@ -1,0 +1,11 @@
+Glossarium est l’application élève de l’app Nextcloud Glossarium : révise ton vocabulaire anglais-français avec de courtes séances de quiz quotidiennes et la répétition espacée.
+
+• Connexion avec ton compte Nextcloud (Login Flow v2) ; le mot de passe d’application est chiffré sur le téléphone, jamais stocké en clair
+• Accueil : mots à réviser, nouveaux mots disponibles, leçon en cours et bouton pour commencer ou continuer la séance
+• Quiz : une question par écran (choix multiple ou saisie), correction immédiate, re-test des mots ratés et récapitulatif de fin
+• Mes leçons : progression par leçon (mots vus, à revoir, maîtrisés)
+• Mes mots : tous les mots de tes leçons, groupés par leçon, avec traduction et exemple
+• Écouter : lecture du mot anglais à voix haute avec la synthèse vocale du téléphone
+• Tout le contenu reste sur ton serveur Nextcloud : rien n’est stocké dans l’application, aucune donnée n’est envoyée ailleurs
+
+L’application nécessite un serveur Nextcloud avec l’app Glossarium installée et un carnet partagé par un parent ou un enseignant. Aucune publicité, aucun pistage, aucune analyse. Logiciel libre sous licence AGPL-3.0-only.

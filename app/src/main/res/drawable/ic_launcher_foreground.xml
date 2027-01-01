@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book: left and right pages -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,40 L33,34 L33,70 L53,76 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M55,40 L75,34 L75,70 L55,76 Z" />
+    <!-- Text lines carved in the pages -->
+    <path
+        android:strokeColor="#3F4C8A"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M38,44 L48,47.5 M38,52 L48,55.5 M38,60 L44,62" />
+    <path
+        android:strokeColor="#3F4C8A"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M60,47.5 L70,44 M60,55.5 L70,52 M64,62 L70,60" />
+</vector>
