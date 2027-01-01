@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Faire tester la v0.1.0 à Lucas (APK release) ; sauvegarde pass du keystore + runner glossarium-vth (laptop)"
+prochaine_action: "Reste côté laptop : sauvegarde pass du keystore + runner glossarium-vth ; recueillir les retours d'usage"
 maj: 2027-01-01
 session:
 ---
@@ -43,7 +43,8 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   POSTait jamais `/login/v2/poll` (le polling ne repartait pas au retour du
   navigateur). Fix (`5960c0b`) : flow persisté, poll immédiat sur ON_RESUME,
   bouton « J'ai autorisé — continuer ». Relâché en `v0.1.1` (APK signé
-  `glossarium-v0.1.1.apk`, 111 tests JVM).
+  `glossarium-v0.1.1.apk`, 111 tests JVM). **Recette réelle Lucas : OK** —
+  connexion Login Flow et app validées sur téléphone le 2027-01-01.
 
 ## Références
 
