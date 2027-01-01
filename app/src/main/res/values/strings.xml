@@ -30,10 +30,11 @@
     <string name="home_lists_title">Mes listes</string>
     <string name="home_lessons">Mes leçons</string>
     <string name="home_words">Mes mots</string>
-    <string name="home_logout">Se déconnecter</string>
-    <string name="home_logout_title">Se déconnecter ?</string>
-    <string name="home_logout_body">La connexion sera effacée de l’application. Le mot de passe d’application reste listé dans Nextcloud (Paramètres → Sécurité) jusqu’à ce que tu le supprimes.</string>
-    <string name="home_logout_confirm">Se déconnecter</string>
+
+    <!-- Navigation par onglets -->
+    <string name="tab_home">Accueil</string>
+    <string name="tab_lessons">Leçons</string>
+    <string name="tab_words">Mots</string>
 
     <plurals name="home_due_label">
         <item quantity="one">mot à réviser</item>
@@ -79,8 +80,58 @@
         <item quantity="other">mots réussis du premier coup</item>
     </plurals>
 
-    <!-- Écrans provisoires (étape 3) -->
-    <string name="placeholder_body">Bientôt disponible.</string>
+    <!-- Mes leçons -->
+    <string name="lessons_loading">Chargement…</string>
+    <string name="lessons_empty">Aucune leçon pour l’instant.</string>
+    <string name="lessons_summary_title">Ma progression</string>
+    <string name="lessons_summary_seen">%1$d mots vus sur %2$d</string>
+    <string name="lessons_boxes_title">Par niveau</string>
+    <string name="lessons_current_badge">En cours</string>
+    <string name="lessons_due_none">Rien à revoir aujourd’hui</string>
+    <string name="words_seen_progress">%1$d / %2$d mots vus</string>
+    <string name="box_stage_1">Découvert · 1 jour</string>
+    <string name="box_stage_2">Reconnu · 3 jours</string>
+    <string name="box_stage_3">En progrès · 7 jours</string>
+    <string name="box_stage_4">Solide · 16 jours</string>
+    <string name="box_stage_5">Maîtrisé · 35 jours</string>
+
+    <plurals name="lessons_due_today">
+        <item quantity="one">%1$d mot à revoir aujourd’hui</item>
+        <item quantity="other">%1$d mots à revoir aujourd’hui</item>
+    </plurals>
+    <plurals name="lessons_summary_due_label">
+        <item quantity="one">mot à revoir aujourd’hui</item>
+        <item quantity="other">mots à revoir aujourd’hui</item>
+    </plurals>
+    <plurals name="lessons_summary_mastered_label">
+        <item quantity="one">mot maîtrisé</item>
+        <item quantity="other">mots maîtrisés</item>
+    </plurals>
+
+    <!-- Mes mots -->
+    <string name="words_loading">Chargement…</string>
+    <string name="words_empty">Aucun mot pour l’instant.</string>
+    <string name="word_state_to_discover">À découvrir</string>
+    <string name="word_state_due">À revoir</string>
+    <string name="word_state_learning">En cours</string>
+    <string name="word_state_mastered">Su</string>
+
+    <!-- Réglages -->
+    <string name="settings_title">Réglages</string>
+    <string name="settings_account_section">Compte Nextcloud</string>
+    <string name="settings_server_label">Serveur</string>
+    <string name="settings_login_label">Compte</string>
+    <string name="settings_logout_note">Le mot de passe d’application reste à révoquer dans Nextcloud (Paramètres → Sécurité).</string>
+    <string name="settings_about_section">À propos</string>
+    <string name="settings_about_intro">Vocabulaire anglais-français avec répétition espacée.</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_license">Licence AGPL-3.0-only</string>
+    <string name="settings_repo_button">Code source sur GitHub</string>
+    <string name="settings_browser_error">Impossible d’ouvrir le navigateur</string>
+    <string name="logout_action">Se déconnecter</string>
+    <string name="logout_title">Se déconnecter ?</string>
+    <string name="logout_body">La connexion sera effacée de l’application. Le mot de passe d’application reste listé dans Nextcloud (Paramètres → Sécurité) jusqu’à ce que tu le supprimes.</string>
+    <string name="logout_confirm">Se déconnecter</string>
 
     <!-- Erreurs réseau et API -->
     <string name="error_offline">Pas de connexion. Réessaie.</string>

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -53,22 +52,22 @@ private sealed interface HomeUiState {
 
 /**
  * Student home (`GET /home`): today's review count, new words, current lesson
- * progress, open session and the big Start/Continue button. Also the entry
- * points to Mes leçons and Mes mots (filled in step 3).
+ * progress, open session and the big Start/Continue button. Also shortcuts to
+ * the Mes leçons / Mes mots tabs and the entry to Réglages.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     container: AppContainer,
+    bottomBar: @Composable () -> Unit,
     onStartQuiz: () -> Unit,
     onOpenLessons: () -> Unit,
     onOpenWords: () -> Unit,
-    onLogout: () -> Unit,
+    onOpenSettings: () -> Unit,
     onUnauthorized: () -> Unit,
 ) {
     var reloadToken by remember { mutableIntStateOf(0) }
     var state by remember { mutableStateOf<HomeUiState>(HomeUiState.Loading) }
-    var confirmLogout by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadToken) {
         state = HomeUiState.Loading
@@ -96,12 +95,13 @@ fun HomeScreen(
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.home_title)) },
                 actions = {
-                    TextButton(onClick = { confirmLogout = true }) {
-                        Text(stringResource(R.string.home_logout))
+                    TextButton(onClick = onOpenSettings) {
+                        Text(stringResource(R.string.settings_title))
                     }
                 },
             )
         },
+        bottomBar = bottomBar,
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -164,27 +164,6 @@ fun HomeScreen(
                 )
             }
         }
-    }
-
-    if (confirmLogout) {
-        AlertDialog(
-            onDismissRequest = { confirmLogout = false },
-            title = { Text(stringResource(R.string.home_logout_title)) },
-            text = { Text(stringResource(R.string.home_logout_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmLogout = false
-                    onLogout()
-                }) {
-                    Text(stringResource(R.string.home_logout_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 }
 

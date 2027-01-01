@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -23,42 +22,45 @@ import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.R
 import ch.cluf.glossarium.quiz.QuizViewModel
 import ch.cluf.glossarium.settings.ConnectionState
+import ch.cluf.glossarium.ui.components.GlossariumBottomBar
+import ch.cluf.glossarium.ui.components.MainTab
 import ch.cluf.glossarium.ui.screens.HomeScreen
+import ch.cluf.glossarium.ui.screens.LessonsScreen
 import ch.cluf.glossarium.ui.screens.LoginScreen
-import ch.cluf.glossarium.ui.screens.PlaceholderScreen
 import ch.cluf.glossarium.ui.screens.QuizScreen
+import ch.cluf.glossarium.ui.screens.SettingsScreen
+import ch.cluf.glossarium.ui.screens.WordsScreen
 
-/** Screens pushed above the home screen (home navigation stack). */
+/** Screens pushed above the tab bar (quiz and settings). */
 sealed interface Dest {
     data object Quiz : Dest
-    data object Lessons : Dest
-    data object Words : Dest
+    data object Settings : Dest
 }
 
 private fun destKey(dest: Dest): String = when (dest) {
     Dest.Quiz -> "quiz"
-    Dest.Lessons -> "lessons"
-    Dest.Words -> "words"
+    Dest.Settings -> "settings"
 }
 
 private fun destFromKey(key: String): Dest? = when (key) {
     "quiz" -> Dest.Quiz
-    "lessons" -> Dest.Lessons
-    "words" -> Dest.Words
+    "settings" -> Dest.Settings
     else -> null
 }
 
 /**
- * Root switch between the Nextcloud sign-in screen and the student app
- * (home + a small in-house navigation stack). The connection state is derived
- * from the stored preferences; logout or HTTP 401 clears the link, the
- * in-memory library and the open quiz.
+ * Root switch between the Nextcloud sign-in screen and the student app: a
+ * bottom bar with 3 tabs (Accueil, Mes leçons, Mes mots) plus a small in-house
+ * stack for the quiz and Réglages. The connection state is derived from the
+ * stored preferences; logout or HTTP 401 clears the link, the in-memory
+ * library and the open quiz.
  */
 @Composable
 fun GlossariumAppRoot(container: AppContainer) {
     val prefs = container.prefs
     var connection by remember { mutableStateOf(prefs.connectionState) }
     var notice by remember { mutableStateOf<Int?>(null) }
+    var tab by rememberSaveable { mutableStateOf(MainTab.Home) }
 
     val stackSaver = listSaver<SnapshotStateList<Dest>, String>(
         save = { list -> list.map(::destKey) },
@@ -84,12 +86,24 @@ fun GlossariumAppRoot(container: AppContainer) {
         container.library.clear()
         quizViewModel.leave()
         stack.clear()
+        tab = MainTab.Home
         notice = noticeRes
         connection = prefs.connectionState
     }
 
+    val popDest: () -> Unit = {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+    }
+
     BackHandler(enabled = stack.isNotEmpty() && stack.last() != Dest.Quiz) {
-        stack.removeAt(stack.lastIndex)
+        popDest()
+    }
+    BackHandler(enabled = stack.isEmpty() && tab != MainTab.Home) {
+        tab = MainTab.Home
+    }
+
+    val bottomBar: @Composable () -> Unit = {
+        GlossariumBottomBar(selected = tab, onSelect = { tab = it })
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -104,29 +118,40 @@ fun GlossariumAppRoot(container: AppContainer) {
             )
 
             is ConnectionState.Connected -> when (stack.lastOrNull()) {
-                null -> HomeScreen(
-                    container = container,
-                    onStartQuiz = { stack.add(Dest.Quiz) },
-                    onOpenLessons = { stack.add(Dest.Lessons) },
-                    onOpenWords = { stack.add(Dest.Words) },
-                    onLogout = { signOut(null) },
-                    onUnauthorized = { signOut(R.string.login_expired) },
-                )
+                null -> when (tab) {
+                    MainTab.Home -> HomeScreen(
+                        container = container,
+                        bottomBar = bottomBar,
+                        onStartQuiz = { stack.add(Dest.Quiz) },
+                        onOpenLessons = { tab = MainTab.Lessons },
+                        onOpenWords = { tab = MainTab.Words },
+                        onOpenSettings = { stack.add(Dest.Settings) },
+                        onUnauthorized = { signOut(R.string.login_expired) },
+                    )
+
+                    MainTab.Lessons -> LessonsScreen(
+                        container = container,
+                        bottomBar = bottomBar,
+                        onUnauthorized = { signOut(R.string.login_expired) },
+                    )
+
+                    MainTab.Words -> WordsScreen(
+                        container = container,
+                        bottomBar = bottomBar,
+                        onUnauthorized = { signOut(R.string.login_expired) },
+                    )
+                }
 
                 Dest.Quiz -> QuizScreen(
                     viewModel = quizViewModel,
-                    onExit = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
+                    onExit = popDest,
                     onUnauthorized = { signOut(R.string.login_expired) },
                 )
 
-                Dest.Lessons -> PlaceholderScreen(
-                    title = stringResource(R.string.home_lessons),
-                    onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
-                )
-
-                Dest.Words -> PlaceholderScreen(
-                    title = stringResource(R.string.home_words),
-                    onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
+                Dest.Settings -> SettingsScreen(
+                    container = container,
+                    onBack = popDest,
+                    onLogout = { signOut(null) },
                 )
             }
         }

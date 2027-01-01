@@ -1,6 +1,9 @@
 package ch.cluf.glossarium.data.library
 
+import ch.cluf.glossarium.data.api.ApiFailure
+import ch.cluf.glossarium.data.api.ApiFailureException
 import ch.cluf.glossarium.data.api.GlossariumApi
+import ch.cluf.glossarium.data.api.LessonDetail
 import ch.cluf.glossarium.data.api.Word
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,26 +29,48 @@ class LibraryRepository {
 
     /**
      * Loads `GET /lessons` then every `GET /lessons/{id}` in parallel once per
-     * process; later calls return immediately. Failures propagate so callers
-     * decide whether they are fatal (they never are for the quiz feedback).
+     * process (quiz feedback); later calls return immediately. Failures
+     * propagate so callers decide whether they are fatal (they never are for
+     * the quiz feedback).
      */
     suspend fun ensureLoaded(api: GlossariumApi) {
         if (wordsById != null) return
         mutex.withLock {
             if (wordsById != null) return
-            wordsById = load(api)
+            store(load(api))
         }
     }
 
-    private suspend fun load(api: GlossariumApi): Map<Int, Word> = coroutineScope {
-        val lessons = api.getLessons()
-        val details = lessons.map { lesson -> async { api.getLesson(lesson.id) } }.awaitAll()
+    /**
+     * Always reloads lessons and their words from the server (`GET /lessons`
+     * then `GET /lessons/{id}` in parallel) and refreshes the shared cache.
+     * Used by Mes mots so word states are fresh after a quiz. A 404 on a
+     * lesson detail re-fetches the lesson list once (lesson deleted meanwhile).
+     */
+    suspend fun refresh(api: GlossariumApi): List<LessonDetail> = mutex.withLock {
+        val loaded = load(api)
+        store(loaded)
+        loaded
+    }
+
+    private fun store(loaded: List<LessonDetail>) {
         val map = HashMap<Int, Word>()
-        for (detail in details) {
+        for (detail in loaded) {
             for (word in detail.words) {
                 map[word.id] = word
             }
         }
-        map
+        wordsById = map
+    }
+
+    private suspend fun load(api: GlossariumApi): List<LessonDetail> = try {
+        fetchAll(api)
+    } catch (e: ApiFailureException) {
+        if (e.failure is ApiFailure.NotFound) fetchAll(api) else throw e
+    }
+
+    private suspend fun fetchAll(api: GlossariumApi): List<LessonDetail> = coroutineScope {
+        val lessons = api.getLessons()
+        lessons.map { lesson -> async { api.getLesson(lesson.id) } }.awaitAll()
     }
 }
