@@ -17,7 +17,7 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   d'écran de gestion : ni éditeur, ni import, ni partage) et **basée sur
   Nextcloud** — connexion avec le compte Nextcloud de l'élève (Login Flow v2),
   contenu 100 % côté serveur via le carnet partagé, aucun contenu local.
-- API prête et déployée : `~/projets/glossarium` (v0.1.0, `instance-nextcloud`)
+- API prête et déployée : `~/projets/glossarium` (v1.0.0, instance familiale)
   — `/api/v1/home`, `/lessons`, `/lessons/{id}`, `/sessions`,
   `/sessions/{id}`, `/sessions/{id}/answers`, `/progress`.
 - Modèles de pipeline Android cluf29 : `~/projets/armarium-mobile/`

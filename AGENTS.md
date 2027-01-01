@@ -12,8 +12,8 @@ espacée (sessions de quiz, progression, leçons partagées). AGPL-3.0-only.
 - **Modèles Android cluf29** : `~/projets/armarium-mobile/` (pipeline complet :
   Gradle/Kotlin/Compose, CI, releases signées, fastlane, Zapstore, keystore) et
   `~/projets/cave-a-vin-mobile/`.
-- Instance : `nextcloud.example.test` (`instance-nextcloud`) — comptes
-  `proprietaire` (propriétaire du carnet) et `eleve` (élève, partagé).
+- Instance : Nextcloud privée de la famille — URL et comptes réels **hors
+  dépôt** (voir `~/lus-ops/`). Dépôt public : ne jamais les écrire ici.
 
 ## Règles
 
