@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Faire tester la v1.1.0 (verrou d'examen) à Lucas"
+prochaine_action: "Faire tester la v1.2.0 (rappel quotidien, dictée) à Lucas"
 maj: 2027-01-01
 session:
 ---
@@ -65,6 +65,11 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   `Debug APK` vert sur `glossarium-vth`. Runbook :
   `05-runbooks/runner-glossarium-vth.md`. Le job `release` accepte aussi les
   titres `## <version>` du CHANGELOG.
+- **v1.2.0 (2027-01-01)** : rappel quotidien (notification locale, réglage
+  heure/désactivation, Android 13+ `POST_NOTIFICATIONS`), sécurité
+  (`login_flow_token` chiffré, `SecretCipher` strict, R8 `isMinifyEnabled`,
+  actions CI épinglées par SHA), versionCode 5. **Release publiée par la CI**
+  (`Signed release` sur `glossarium-vth`) — APK 1,9 Mo (R8), 160 tests JVM.
 
 ## Références
 
