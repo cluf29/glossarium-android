@@ -17,16 +17,70 @@
     <string name="login_error_failed">La connexion a échoué. Réessaie.</string>
     <string name="login_expired">La connexion a expiré. Reconnecte-toi.</string>
 
-    <!-- Accueil provisoire (étape 1) -->
+    <!-- Accueil -->
     <string name="home_title">Accueil</string>
-    <string name="home_connected_as">Connecté à %1$s (%2$s)</string>
     <string name="home_loading">Chargement…</string>
-    <string name="home_raw_title">Réponse du serveur (/home)</string>
-    <string name="home_reload">Recharger</string>
+    <string name="home_today_title">Aujourd’hui</string>
+    <string name="home_lesson_progress">%1$d / %2$d mots vus</string>
+    <string name="home_session_progress">Session en cours : %1$d / %2$d</string>
+    <string name="home_start">Commencer</string>
+    <string name="home_continue">Continuer</string>
+    <string name="home_up_to_date">Tout est à jour. À demain !</string>
+    <string name="home_totals">%1$d mots vus sur %2$d · %3$d maîtrisés</string>
+    <string name="home_lists_title">Mes listes</string>
+    <string name="home_lessons">Mes leçons</string>
+    <string name="home_words">Mes mots</string>
     <string name="home_logout">Se déconnecter</string>
     <string name="home_logout_title">Se déconnecter ?</string>
     <string name="home_logout_body">La connexion sera effacée de l’application. Le mot de passe d’application reste listé dans Nextcloud (Paramètres → Sécurité) jusqu’à ce que tu le supprimes.</string>
     <string name="home_logout_confirm">Se déconnecter</string>
+
+    <plurals name="home_due_label">
+        <item quantity="one">mot à réviser</item>
+        <item quantity="other">mots à réviser</item>
+    </plurals>
+    <plurals name="home_new_label">
+        <item quantity="one">nouveau mot</item>
+        <item quantity="other">nouveaux mots</item>
+    </plurals>
+
+    <!-- Quiz -->
+    <string name="quiz_title">Quiz</string>
+    <string name="quiz_loading">Chargement…</string>
+    <string name="quiz_progress">%1$d / %2$d</string>
+    <string name="quiz_quit">Quitter</string>
+    <string name="quiz_quit_title">Quitter le quiz ?</string>
+    <string name="quiz_quit_body">Ta session est gardée : tu pourras continuer plus tard.</string>
+    <string name="quiz_quit_confirm">Quitter</string>
+    <string name="quiz_quit_cancel">Continuer le quiz</string>
+    <string name="quiz_retry_badge">Tu réessaies ce mot</string>
+    <string name="quiz_instruction_qcm">Choisis la bonne traduction.</string>
+    <string name="quiz_instruction_typing">Écris le mot en anglais.</string>
+    <string name="quiz_typing_label">Réponse en anglais</string>
+    <string name="quiz_typing_placeholder">Ta réponse en anglais</string>
+    <string name="quiz_validate">Valider</string>
+    <string name="quiz_listen">Écouter</string>
+    <string name="quiz_submitting">Envoi…</string>
+    <string name="quiz_resyncing">Vérification avec le serveur…</string>
+    <string name="quiz_feedback_correct">Bravo !</string>
+    <string name="quiz_feedback_wrong">Presque !</string>
+    <string name="quiz_feedback_expected">La bonne réponse était :</string>
+    <string name="quiz_feedback_retry_note">Pas grave : on reverra ce mot à la fin.</string>
+    <string name="quiz_next">Suivant</string>
+    <string name="quiz_summary_title">Session terminée !</string>
+    <string name="quiz_summary_score">%1$d / %2$d</string>
+    <string name="quiz_summary_wrong_title">Les mots à revoir</string>
+    <string name="quiz_summary_target">→ %1$s</string>
+    <string name="quiz_summary_perfect">Tous les mots du premier coup, super !</string>
+    <string name="quiz_back_home">Retour à l’accueil</string>
+
+    <plurals name="quiz_summary_first_try">
+        <item quantity="one">mot réussi du premier coup</item>
+        <item quantity="other">mots réussis du premier coup</item>
+    </plurals>
+
+    <!-- Écrans provisoires (étape 3) -->
+    <string name="placeholder_body">Bientôt disponible.</string>
 
     <!-- Erreurs réseau et API -->
     <string name="error_offline">Pas de connexion. Réessaie.</string>
@@ -36,9 +90,11 @@
     <string name="error_bad_request">Requête refusée par le serveur.</string>
     <string name="error_server">Le serveur ne répond pas. Réessaie.</string>
     <string name="error_not_json">L’app Glossarium n’est pas disponible sur ce serveur.</string>
+    <string name="error_malformed">Réponse du serveur illisible. Réessaie.</string>
     <string name="error_unexpected">Une erreur est survenue.</string>
 
     <!-- Actions -->
     <string name="action_retry">Réessayer</string>
     <string name="action_cancel">Annuler</string>
+    <string name="action_back">Retour</string>
 </resources>

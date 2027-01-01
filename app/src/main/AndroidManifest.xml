@@ -4,6 +4,13 @@
     <!-- Nextcloud only, HTTPS only (usesCleartextTraffic=false). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Package visibility for the TextToSpeech engine (API 30+). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".GlossariumApp"
         android:allowBackup="false"

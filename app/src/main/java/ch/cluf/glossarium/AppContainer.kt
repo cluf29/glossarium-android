@@ -1,19 +1,24 @@
 package ch.cluf.glossarium
 
 import android.content.Context
+import ch.cluf.glossarium.data.library.LibraryRepository
 import ch.cluf.glossarium.data.net.GlossariumClient
 import ch.cluf.glossarium.settings.AppPrefs
 import ch.cluf.glossarium.settings.ConnectionState
 
 /**
- * Process-wide singleton wiring preferences and the Nextcloud client. UI code
- * calls `AppContainer.get(context)` and runs blocking network calls with
- * `withContext(Dispatchers.IO)`.
+ * Process-wide singleton wiring preferences, the Nextcloud client and the
+ * in-memory library (no content stored on disk). UI code calls
+ * `AppContainer.get(context)`; [GlossariumClient] API calls switch to
+ * `Dispatchers.IO` themselves.
  */
 class AppContainer private constructor(context: Context) {
     private val appContext = context.applicationContext
 
     val prefs: AppPrefs = AppPrefs(appContext)
+
+    /** Accessible words kept in memory for the quiz feedback and the word lists. */
+    val library: LibraryRepository = LibraryRepository()
 
     /**
      * Blocking API client for the stored connection, or null when

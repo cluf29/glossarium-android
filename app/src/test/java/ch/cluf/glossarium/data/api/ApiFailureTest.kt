@@ -27,6 +27,12 @@ class ApiFailureTest {
     }
 
     @Test
+    fun `fromException keeps a malformed parser failure`() {
+        val error = ApiFailureException(ApiFailure.Malformed)
+        assertEquals(ApiFailure.Malformed, ApiFailure.fromException(error))
+    }
+
+    @Test
     fun `fromException maps io errors to offline`() {
         assertEquals(ApiFailure.Offline, ApiFailure.fromException(IOException("reset")))
         assertEquals(ApiFailure.Offline, ApiFailure.fromException(SocketTimeoutException("timeout")))

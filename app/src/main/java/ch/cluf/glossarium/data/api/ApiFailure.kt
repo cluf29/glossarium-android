@@ -28,6 +28,9 @@ sealed interface ApiFailure {
     /** 2xx response that is not JSON (HTML error page, Glossarium app disabled). */
     data object NotJson : ApiFailure
 
+    /** JSON body that does not match the documented API shape. */
+    data object Malformed : ApiFailure
+
     /** Any other non-2xx status. */
     data class Unexpected(val status: Int, val message: String?) : ApiFailure
 

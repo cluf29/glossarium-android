@@ -18,6 +18,7 @@ fun ApiFailure.message(): String = when (this) {
         this.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.error_bad_request)
     ApiFailure.Server -> stringResource(R.string.error_server)
     ApiFailure.NotJson -> stringResource(R.string.error_not_json)
+    ApiFailure.Malformed -> stringResource(R.string.error_malformed)
     is ApiFailure.Unexpected ->
         this.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.error_unexpected)
 }

@@ -1,5 +1,17 @@
 package ch.cluf.glossarium.data.net
 
+import ch.cluf.glossarium.data.api.AnswerInput
+import ch.cluf.glossarium.data.api.AnswerResult
+import ch.cluf.glossarium.data.api.ApiParsers
+import ch.cluf.glossarium.data.api.GlossariumApi
+import ch.cluf.glossarium.data.api.HomeSummary
+import ch.cluf.glossarium.data.api.LessonDetail
+import ch.cluf.glossarium.data.api.LessonSummary
+import ch.cluf.glossarium.data.api.ProgressSummary
+import ch.cluf.glossarium.data.api.SessionStart
+import ch.cluf.glossarium.data.api.SessionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -33,7 +45,7 @@ class GlossariumClient(
     serverUrl: String,
     private val login: String? = null,
     private val appPassword: String? = null,
-) {
+) : GlossariumApi {
     private val baseUrl: String = normalizeBaseUrl(serverUrl)
     private val apiBase: String = baseUrl + API_PREFIX
 
@@ -42,8 +54,44 @@ class GlossariumClient(
         return apiBase + path
     }
 
-    /** GET /home — raw JSON body (step 1 verification of the API access). */
-    fun getHomeRaw(): String = requestJson("GET", "/home", null).body
+    override suspend fun getHome(): HomeSummary = io {
+        ApiParsers.parseHome(requestJson("GET", "/home").body)
+    }
+
+    override suspend fun getProgress(): ProgressSummary = io {
+        ApiParsers.parseProgress(requestJson("GET", "/progress").body)
+    }
+
+    override suspend fun getLessons(): List<LessonSummary> = io {
+        ApiParsers.parseLessons(requestJson("GET", "/lessons").body)
+    }
+
+    override suspend fun getLesson(id: Int): LessonDetail = io {
+        ApiParsers.parseLessonDetail(requestJson("GET", "/lessons/$id").body)
+    }
+
+    override suspend fun createSession(): SessionStart = io {
+        ApiParsers.parseSessionStart(requestJson("POST", "/sessions", JSONObject()).body)
+    }
+
+    override suspend fun getSession(id: Int): SessionState = io {
+        ApiParsers.parseSessionState(requestJson("GET", "/sessions/$id").body)
+    }
+
+    override suspend fun submitAnswer(sessionId: Int, wordId: Int, answer: AnswerInput): AnswerResult = io {
+        val payload = JSONObject().apply {
+            put("wordId", wordId)
+            when (answer) {
+                is AnswerInput.Option -> put("answer", answer.wordId)
+                is AnswerInput.Text -> put("answer", answer.value)
+            }
+        }
+        ApiParsers.parseAnswerResult(
+            requestJson("POST", "/sessions/$sessionId/answers", payload).body,
+        )
+    }
+
+    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
     /**
      * Executes an API call and validates the response: non-2xx statuses and
