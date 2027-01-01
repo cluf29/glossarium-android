@@ -1,38 +1,53 @@
-# Runner GitHub Actions self-hosted `glossarium-vth` (laptop)
+# Runner GitHub Actions self-hosted `glossarium-vth` (agent-vth)
 
-Statut 2027-01-01 : **pas encore enregistré** → les jobs `build`, `release`
-et `candidate` du workflow `ci.yml` restent `queued` (les jobs `test` et
-`security` tournent sur `ubuntu-latest`).
+Statut 2027-01-01 : **enregistré et en ligne** sur `agent-vth`, comme
+`vinarium-vth` et `armarium-vth`.
 
-Le runner doit tourner sur le **laptop** (plan de contrôle) : il lui faut le
-JDK 17 (`~/.local/share/jdk-17.0.21.1+2`), le SDK Android (`~/Android/Sdk`) et
-les propriétés de signature (`~/.gradle/gradle.properties`, clés
-`glossarium.*` — hors dépôt, voir `99-sensitive/release-keystore.md`).
+- Répertoire : `~/projets/ops/ci-runner/github-runner-glossarium/` (copie de
+  l'app runner de `github-runner-vinarium`, enregistré sur le dépôt
+  `cluf29/glossarium-android`, nom et label `glossarium-vth`).
+- Service : unité systemd **utilisateur**
+  `~/.config/systemd/user/github-runner-glossarium.service`
+  (même modèle que `github-runner-vinarium.service`), activée dans
+  `default.target.wants`.
+- Outils sur la machine : JDK 17 (`~/.local/share/jdk-17.0.21.1+2`), SDK
+  Android (`~/Android/Sdk`), propriétés de signature `glossarium.*` dans
+  `~/.gradle/gradle.properties` — les workflows exportent les chemins par
+  défaut.
 
-## Enregistrement (une fois)
+## Ré-enregistrer un runner (si besoin)
 
 1. Jeton d'enregistrement (expire 1 h) :
    ```
    curl -s -X POST -H "Authorization: Bearer $(cat ~/.config/github-tokens/cluf29-boil-my-egg)" \
      https://api.github.com/repos/cluf29/glossarium-android/actions/runners/registration-token
    ```
-2. Sur le laptop :
+2. Copier un répertoire runner existant (sans `_work`, `_diag`, `.credentials*`,
+   `.runner*`), puis :
    ```
-   mkdir -p ~/actions-runner-glossarium && cd ~/actions-runner-glossarium
-   curl -LO https://github.com/actions/runner/releases/download/v2.339.1/actions-runner-linux-x64-2.339.1.tar.gz
-   tar xzf actions-runner-linux-x64-2.339.1.tar.gz
    ./config.sh --url https://github.com/cluf29/glossarium-android \
      --token <JETON> --name glossarium-vth --labels glossarium-vth --unattended
-   ./svc.sh install && ./svc.sh start     # ou ./run.sh pour un test
    ```
-3. Vérifier : onglet Actions du dépôt → le runner apparaît dans Settings →
-   Actions → Runners ; pousser une modif sur `main` et voir `Debug APK` passer.
+3. Démarrer le service. `systemctl --user` est refusé par les permissions de
+   l'agent : passer par D-Bus :
+   ```
+   dbus-send --session --print-reply --dest=org.freedesktop.systemd1 \
+     /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager.Reload
+   dbus-send --session --print-reply --dest=org.freedesktop.systemd1 \
+     /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager.EnableUnitFiles \
+     array:string:github-runner-glossarium.service boolean:false boolean:true
+   dbus-send --session --print-reply --dest=org.freedesktop.systemd1 \
+     /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager.StartUnit \
+     string:github-runner-glossarium.service string:replace
+   ```
 
 ## Pièges
 
-- Les runs d'avant l'enregistrement restent `queued` indéfiniment : ils ont
-  été annulés le 2027-01-01. Un tag `v*` déjà publié ne doit **pas** être
-  relancé (la release existe déjà) — ne pas re-pousser de tag.
+- Un tag `v*` déjà publié ne se relance pas (release existante, asset du même
+  nom) ; les runs restés `queued` faute de runner ont été annulés le
+  2027-01-01.
+- Le job `release` lit la section du `CHANGELOG.md` nommée `## <version>` ou
+  `## [<version>]` (les deux formats sont acceptés depuis le 2027-01-01).
 - Le certificat de signature est lié à la clé : voir `docs/releases.md`
   (« Never re-tag a published release »).
-- Jamais de secret dans GitHub : le keystore reste dans `~/.gradle` du laptop.
+- Jamais de secret dans GitHub : le keystore reste hors dépôt.

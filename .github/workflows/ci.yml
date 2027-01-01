@@ -106,9 +106,9 @@ jobs:
       - name: Extract release notes (CHANGELOG.md)
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          awk -v heading="## [${VERSION}]" '
-            index($0, heading) == 1 { found=1; next }
-            found && index($0, "## [") == 1 { exit }
+          awk -v heading="## ${VERSION}" -v bracket="## [${VERSION}]" '
+            index($0, bracket) == 1 || index($0, heading) == 1 { found=1; next }
+            found && index($0, "## ") == 1 { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
           if ! grep -q '[^[:space:]]' release-notes.md; then

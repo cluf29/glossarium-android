@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Faire tester la v1.1.0 (verrou d'examen) à Lucas ; runner glossarium-vth à enregistrer"
+prochaine_action: "Faire tester la v1.1.0 (verrou d'examen) à Lucas"
 maj: 2027-01-01
 session:
 ---
@@ -59,6 +59,12 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   (`gate`), leçons verrouillées dans « Mes leçons », échec = leçon à refaire,
   révision toujours lançable sous verrou (`d7420c9`, 143 tests JVM,
   versionCode 4, APK `glossarium-v1.1.0.apk`, release `v1.1.0`).
+- **Runner CI `glossarium-vth` (2027-01-01)** : enregistré sur `agent-vth`
+  (répertoire `~/projets/ops/ci-runner/github-runner-glossarium`, service
+  systemd utilisateur) ; `build`/`release`/`candidate` tournent — run 22 :
+  `Debug APK` vert sur `glossarium-vth`. Runbook :
+  `05-runbooks/runner-glossarium-vth.md`. Le job `release` accepte aussi les
+  titres `## <version>` du CHANGELOG.
 
 ## Références
 
