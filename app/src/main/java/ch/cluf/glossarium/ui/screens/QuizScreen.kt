@@ -1,6 +1,9 @@
 package ch.cluf.glossarium.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,8 +58,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ch.cluf.glossarium.R
+import ch.cluf.glossarium.core.MascotMood
+import ch.cluf.glossarium.core.pickIndex
+import ch.cluf.glossarium.core.streakText
 import ch.cluf.glossarium.data.api.AnswerInput
 import ch.cluf.glossarium.data.api.ApiFailure
+import ch.cluf.glossarium.data.api.ExamGoal
+import ch.cluf.glossarium.data.api.ExamSummary
 import ch.cluf.glossarium.data.api.ExerciseKind
 import ch.cluf.glossarium.data.api.QuestionDirection
 import ch.cluf.glossarium.data.api.QuizQuestion
@@ -63,6 +72,9 @@ import ch.cluf.glossarium.data.api.SessionSummary
 import ch.cluf.glossarium.quiz.QuizState
 import ch.cluf.glossarium.quiz.QuizViewModel
 import ch.cluf.glossarium.tts.Speaker
+import ch.cluf.glossarium.ui.components.LevelBar
+import ch.cluf.glossarium.ui.components.MascotBubble
+import ch.cluf.glossarium.ui.components.mascotMessagesRes
 import ch.cluf.glossarium.ui.message
 
 private val CorrectGreen = Color(0xFF2E7D32)
@@ -100,19 +112,23 @@ private fun QuizState.isRetryQuestion(): Boolean = when (this) {
 }
 
 /**
- * Quiz screen: one question per screen (QCM tiles or typed answer), immediate
- * green/red feedback with the right answer and optional example, Next, skipped
- * feedback after a resync, end summary and confirmed Quit (server-kept session).
- * The machine and network calls live in [QuizViewModel]; TTS is optional.
+ * Quiz/exam screen: one question per screen (QCM tiles, typed answer or
+ * dictation read by TTS), immediate green/red feedback with the right answer
+ * and optional example, Next, skipped feedback after a resync, end summary
+ * (exam result, XP/level/streak, Coco, wrong words) and confirmed Quit
+ * (server-kept session or exam attempt). TTS is optional and never blocking.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizScreen(
     viewModel: QuizViewModel,
-    onExit: () -> Unit,
+    examLessonId: Int?,
+    onGoLessons: () -> Unit,
+    onGoHome: () -> Unit,
     onUnauthorized: () -> Unit,
 ) {
     val state = viewModel.state
+    val isExam = examLessonId != null
     val context = LocalContext.current
     val speaker = remember { Speaker(context) }
     DisposableEffect(Unit) {
@@ -120,8 +136,8 @@ fun QuizScreen(
     }
     var confirmQuit by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.startIfNeeded()
+    LaunchedEffect(examLessonId) {
+        viewModel.startIfNeeded(examLessonId)
     }
 
     val stateFailure = state.failureOrNull()
@@ -129,24 +145,41 @@ fun QuizScreen(
         if (stateFailure == ApiFailure.Unauthorized) onUnauthorized()
     }
 
+    val leaveToLessons: () -> Unit = {
+        confirmQuit = false
+        viewModel.leave()
+        onGoLessons()
+    }
     val leaveToHome: () -> Unit = {
         confirmQuit = false
         viewModel.leave()
-        onExit()
+        onGoHome()
     }
+    val leave: () -> Unit = if (isExam) leaveToLessons else leaveToHome
 
     BackHandler {
         if (state.isActiveQuiz()) {
             confirmQuit = true
         } else {
-            leaveToHome()
+            leave()
         }
+    }
+
+    val topTitle = if (isExam) {
+        val lessonTitle = viewModel.examTitle
+        if (lessonTitle.isNullOrBlank()) {
+            stringResource(R.string.exam_title)
+        } else {
+            stringResource(R.string.exam_title_with_lesson, lessonTitle)
+        }
+    } else {
+        stringResource(R.string.quiz_title)
     }
 
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.quiz_title)) },
+                title = { Text(topTitle) },
                 navigationIcon = {
                     if (state.isActiveQuiz()) {
                         TextButton(onClick = { confirmQuit = true }) {
@@ -194,36 +227,58 @@ fun QuizScreen(
                     ) {
                         Text(stringResource(R.string.action_retry))
                     }
-                    TextButton(onClick = leaveToHome) {
-                        Text(stringResource(R.string.quiz_back_home))
+                    TextButton(onClick = leave) {
+                        Text(
+                            stringResource(
+                                if (isExam) R.string.quiz_back_lessons else R.string.quiz_back_home,
+                            ),
+                        )
                     }
                 }
 
                 QuizState.Empty -> CenteredPanel {
                     Text(
-                        text = stringResource(R.string.home_up_to_date),
+                        text = stringResource(
+                            if (isExam) R.string.exam_cancelled_title else R.string.home_up_to_date,
+                        ),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                     )
+                    if (isExam) {
+                        Text(
+                            text = stringResource(R.string.exam_lesson_unavailable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Button(
-                        onClick = leaveToHome,
+                        onClick = leave,
                         modifier = Modifier.heightIn(min = 52.dp),
                     ) {
-                        Text(stringResource(R.string.quiz_back_home))
+                        Text(
+                            stringResource(
+                                if (isExam) R.string.quiz_back_lessons else R.string.quiz_back_home,
+                            ),
+                        )
                     }
                 }
 
                 is QuizState.Summary -> SummaryContent(
                     summary = current.summary,
+                    isExam = isExam,
                     speaker = speaker,
-                    onExit = leaveToHome,
+                    onGoLessons = leaveToLessons,
+                    onGoHome = leaveToHome,
                 )
 
                 else -> ActiveQuiz(
                     state = current,
                     viewModel = viewModel,
                     speaker = speaker,
+                    isExam = isExam,
+                    examGoal = viewModel.examGoal,
                     onNext = viewModel::next,
                 )
             }
@@ -233,16 +288,32 @@ fun QuizScreen(
     if (confirmQuit) {
         AlertDialog(
             onDismissRequest = { confirmQuit = false },
-            title = { Text(stringResource(R.string.quiz_quit_title)) },
-            text = { Text(stringResource(R.string.quiz_quit_body)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (isExam) R.string.exam_quit_title else R.string.quiz_quit_title,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (isExam) R.string.exam_quit_body else R.string.quiz_quit_body,
+                    ),
+                )
+            },
             confirmButton = {
-                TextButton(onClick = leaveToHome) {
+                TextButton(onClick = leave) {
                     Text(stringResource(R.string.quiz_quit_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmQuit = false }) {
-                    Text(stringResource(R.string.quiz_quit_cancel))
+                    Text(
+                        stringResource(
+                            if (isExam) R.string.exam_quit_cancel else R.string.quiz_quit_cancel,
+                        ),
+                    )
                 }
             },
         )
@@ -268,10 +339,14 @@ private fun ActiveQuiz(
     state: QuizState,
     viewModel: QuizViewModel,
     speaker: Speaker,
+    isExam: Boolean,
+    examGoal: ExamGoal?,
     onNext: () -> Unit,
 ) {
     val question = state.questionOrNull() ?: return
     val isRetry = state.isRetryQuestion()
+    val isDictation = question.exercise == ExerciseKind.DICTATION
+    val spoken = question.spokenText?.takeIf { it.isNotBlank() }
 
     Column(
         modifier = Modifier
@@ -279,6 +354,14 @@ private fun ActiveQuiz(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (isExam && examGoal != null) {
+            Text(
+                text = stringResource(R.string.exam_goal, examGoal.required, examGoal.total),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,10 +399,10 @@ private fun ActiveQuiz(
 
         Text(
             text = stringResource(
-                if (question.exercise == ExerciseKind.QCM) {
-                    R.string.quiz_instruction_qcm
-                } else {
-                    R.string.quiz_instruction_typing
+                when {
+                    question.exercise == ExerciseKind.QCM -> R.string.quiz_instruction_qcm
+                    isDictation && speaker.available -> R.string.quiz_instruction_dictation
+                    else -> R.string.quiz_instruction_typing
                 },
             ),
             style = MaterialTheme.typography.bodyLarge,
@@ -338,6 +421,28 @@ private fun ActiveQuiz(
             )
             if (question.direction == QuestionDirection.EN_FR && speaker.available) {
                 ListenButton(speaker = speaker, text = question.prompt)
+            }
+        }
+
+        // Dictation: read the English word once when the question appears, then
+        // let the child replay it with the big Listen button. `spokenText` is
+        // only ever passed to TTS, never rendered.
+        if (isDictation && spoken != null) {
+            LaunchedEffect(question.wordId, question.index, speaker.available) {
+                if (speaker.available) speaker.speak(spoken)
+            }
+            if (speaker.available) {
+                OutlinedButton(
+                    onClick = { speaker.speak(spoken) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.quiz_listen),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
         }
 
@@ -399,6 +504,7 @@ private fun ActiveQuiz(
                 state = state,
                 viewModel = viewModel,
                 speaker = speaker,
+                isExam = isExam,
                 onNext = onNext,
             )
 
@@ -549,11 +655,25 @@ private fun TypingQuestion(
     }
 }
 
+/** Small pop-in used by the feedback banner; Compose honours the system motion scale. */
+@Composable
+private fun PopIn(content: @Composable () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + scaleIn(initialScale = 0.92f),
+    ) {
+        content()
+    }
+}
+
 @Composable
 private fun FeedbackContent(
     state: QuizState.Feedback,
     viewModel: QuizViewModel,
     speaker: Speaker,
+    isExam: Boolean,
     onNext: () -> Unit,
 ) {
     // Reading libraryRevision recomposes as soon as the in-memory library loads.
@@ -566,97 +686,103 @@ private fun FeedbackContent(
         QuestionDirection.FR_EN -> state.expected
     }
     val background = if (state.correct) CorrectGreen else WrongRed
+    val correctTitles = stringArrayResource(R.array.encouragement_correct)
+    val feedbackTitle = if (state.correct) {
+        correctTitles[pickIndex(state.question.wordId, correctTitles.size)]
+    } else {
+        stringResource(R.string.quiz_feedback_wrong)
+    }
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = background,
-        contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    PopIn {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = background,
+            contentColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = stringResource(
-                    if (state.correct) R.string.quiz_feedback_correct else R.string.quiz_feedback_wrong,
-                ),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            if (state.correct) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
-                    text = state.expected,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.quiz_feedback_expected),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = state.expected,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = feedbackTitle,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
-            }
-            if (exampleSource != null || exampleTarget != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = Color.White.copy(alpha = 0.16f),
-                    contentColor = Color.White,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        exampleSource?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontStyle = FontStyle.Italic,
-                            )
-                        }
-                        exampleTarget?.let {
-                            Text(text = it, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            if (!state.correct) {
-                Text(
-                    text = stringResource(R.string.quiz_feedback_retry_note),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (speaker.available && englishWord.isNotBlank()) {
-                    TextButton(
-                        onClick = { speaker.speak(englishWord) },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                    ) {
-                        Text(stringResource(R.string.quiz_listen))
-                    }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Button(
-                    onClick = onNext,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF1B1B21),
-                    ),
-                    modifier = Modifier.heightIn(min = 52.dp),
-                ) {
+                if (state.correct) {
                     Text(
-                        text = stringResource(R.string.quiz_next),
+                        text = state.expected,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
+                } else {
+                    Text(
+                        text = stringResource(R.string.quiz_feedback_expected),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = state.expected,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (exampleSource != null || exampleTarget != null) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            exampleSource?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontStyle = FontStyle.Italic,
+                                )
+                            }
+                            exampleTarget?.let {
+                                Text(text = it, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                if (!state.correct && !isExam) {
+                    Text(
+                        text = stringResource(R.string.quiz_feedback_retry_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (speaker.available && englishWord.isNotBlank()) {
+                        TextButton(
+                            onClick = { speaker.speak(englishWord) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                        ) {
+                            Text(stringResource(R.string.quiz_listen))
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = onNext,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF1B1B21),
+                        ),
+                        modifier = Modifier.heightIn(min = 52.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quiz_next),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 }
             }
         }
@@ -676,9 +802,21 @@ private fun ListenButton(speaker: Speaker, text: String) {
 @Composable
 private fun SummaryContent(
     summary: SessionSummary?,
+    isExam: Boolean,
     speaker: Speaker,
-    onExit: () -> Unit,
+    onGoLessons: () -> Unit,
+    onGoHome: () -> Unit,
 ) {
+    val exam = summary?.exam
+    val summaryTotal = summary?.total ?: 0
+    val examCancelled = exam != null && summaryTotal <= 0
+    val title = when {
+        examCancelled -> stringResource(R.string.exam_cancelled_title)
+        exam?.passed == true -> stringResource(R.string.exam_result_passed_title)
+        exam != null || isExam -> stringResource(R.string.exam_result_failed_title)
+        else -> stringResource(R.string.quiz_summary_title)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -686,102 +824,259 @@ private fun SummaryContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = stringResource(R.string.quiz_summary_title),
+            text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
 
         if (summary != null) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+            if (examCancelled) {
+                Text(
+                    text = stringResource(R.string.exam_lesson_unavailable),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.quiz_summary_score,
+                                summary.firstTryCorrect,
+                                summary.total,
+                            ),
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = if (exam != null) {
+                                stringResource(R.string.exam_score_percent, exam.percent)
+                            } else {
+                                pluralStringResource(
+                                    R.plurals.quiz_summary_first_try,
+                                    summary.total,
+                                )
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                if (exam != null) {
+                    ExamResultPanel(exam = exam, summary = summary)
+                }
+
+                val hasRewards = summary.gamification != null || summary.xpGained != null
+                if (hasRewards) {
+                    SummaryRewards(summary = summary)
+                }
+
+                if (summary.wrongWords.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.quiz_summary_wrong_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    summary.wrongWords.forEach { word ->
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = word.sourceText,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.quiz_summary_target, word.targetText),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (speaker.available) {
+                                    ListenButton(speaker = speaker, text = word.sourceText)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.quiz_summary_perfect),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        if (isExam || exam != null) {
+            Button(
+                onClick = onGoLessons,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.quiz_back_lessons),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            OutlinedButton(
+                onClick = onGoHome,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.tab_home),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        } else {
+            Button(
+                onClick = onGoHome,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.quiz_back_home),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExamResultPanel(
+    exam: ExamSummary,
+    summary: SessionSummary,
+) {
+    val container = if (exam.passed) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.errorContainer
+    }
+    val content = if (exam.passed) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onErrorContainer
+    }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = container,
+        contentColor = content,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            when {
+                !exam.passed -> {
                     Text(
                         text = stringResource(
-                            R.string.quiz_summary_score,
+                            R.string.exam_required_failed,
+                            exam.required,
+                            summary.total,
                             summary.firstTryCorrect,
                             summary.total,
                         ),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = pluralStringResource(
-                            R.plurals.quiz_summary_first_try,
-                            summary.total,
-                        ),
+                        text = stringResource(R.string.exam_retry_tomorrow_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )
                 }
-            }
 
-            if (summary.wrongWords.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.quiz_summary_wrong_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                !exam.alreadyValidated -> Text(
+                    text = stringResource(R.string.exam_validated_badge),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
                 )
-                summary.wrongWords.forEach { word ->
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = word.sourceText,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = stringResource(R.string.quiz_summary_target, word.targetText),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (speaker.available) {
-                                ListenButton(speaker = speaker, text = word.sourceText)
-                            }
-                        }
-                    }
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.quiz_summary_perfect),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+
+                else -> Text(
+                    text = stringResource(R.string.exam_again_passed),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
+    }
+}
 
-        Button(
-            onClick = onExit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp),
-        ) {
+@Composable
+private fun SummaryRewards(summary: SessionSummary) {
+    val gamification = summary.gamification
+    val exam = summary.exam
+    val mood = when {
+        exam != null -> if (exam.passed) MascotMood.EXAM_PASSED else MascotMood.EXAM_FAILED
+        summary.total > 0 && summary.wrongWords.isEmpty() -> MascotMood.SUMMARY_PERFECT
+        else -> MascotMood.SUMMARY_NORMAL
+    }
+    val messages = stringArrayResource(mascotMessagesRes(mood))
+    val seed = if (exam != null) {
+        exam.lessonId ?: 0
+    } else {
+        summary.firstTryCorrect + summary.total
+    }
+    val cocoMessage = messages[pickIndex(seed, messages.size)]
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        summary.xpGained?.let { gained ->
             Text(
-                text = stringResource(R.string.quiz_back_home),
-                style = MaterialTheme.typography.titleMedium,
+                text = stringResource(R.string.quiz_summary_xp, gained),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
+        if (gamification != null) {
+            LevelBar(gamification = gamification)
+            val streakLabel = streakText(
+                streak = gamification.streak,
+                none = stringResource(R.string.gamification_streak_none),
+                one = stringResource(R.string.gamification_streak_one),
+                manyTemplate = stringResource(R.string.gamification_streak_many),
+            )
+            Text(
+                text = "🔥 $streakLabel",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        MascotBubble(message = cocoMessage)
     }
 }

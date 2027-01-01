@@ -3,6 +3,7 @@ package ch.cluf.glossarium.data.net
 import ch.cluf.glossarium.data.api.AnswerInput
 import ch.cluf.glossarium.data.api.AnswerResult
 import ch.cluf.glossarium.data.api.ApiParsers
+import ch.cluf.glossarium.data.api.ExamStart
 import ch.cluf.glossarium.data.api.GlossariumApi
 import ch.cluf.glossarium.data.api.HomeSummary
 import ch.cluf.glossarium.data.api.LessonDetail
@@ -72,6 +73,10 @@ class GlossariumClient(
 
     override suspend fun createSession(): SessionStart = io {
         ApiParsers.parseSessionStart(requestJson("POST", "/sessions", JSONObject()).body)
+    }
+
+    override suspend fun createExam(lessonId: Int): ExamStart = io {
+        ApiParsers.parseExamStart(requestJson("POST", "/lessons/$lessonId/exam", JSONObject()).body)
     }
 
     override suspend fun getSession(id: Int): SessionState = io {

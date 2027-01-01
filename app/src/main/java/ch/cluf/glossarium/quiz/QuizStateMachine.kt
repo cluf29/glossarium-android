@@ -8,6 +8,12 @@ import ch.cluf.glossarium.data.api.SessionStart
 import ch.cluf.glossarium.data.api.SessionState
 import ch.cluf.glossarium.data.api.SessionSummary
 
+/** Daily session or lesson exam (same server loop, no retry inside an exam). */
+enum class QuizMode {
+    DAILY,
+    EXAM,
+}
+
 /**
  * States of the quiz loop. The session queue lives server-side: this is only
  * the local "question -> answer -> feedback -> next" view, plus the non-idempotent
@@ -85,16 +91,20 @@ class QuizStateMachine {
     var state: QuizState = QuizState.Idle
         private set
 
-    /** Words already answered successfully in this session: a later question for one is a retry. */
+    private var mode: QuizMode = QuizMode.DAILY
+
+    /** Words already answered successfully in this daily session: a later question for one is a retry. */
     private val answeredWordIds = mutableSetOf<Int>()
 
     /** Abandons the quiz and clears the retry tracking (next visit starts clean). */
     fun reset() {
         state = QuizState.Idle
+        mode = QuizMode.DAILY
         answeredWordIds.clear()
     }
 
-    fun startLoading() {
+    fun startLoading(mode: QuizMode = QuizMode.DAILY) {
+        this.mode = mode
         answeredWordIds.clear()
         state = QuizState.Loading
     }
@@ -111,9 +121,13 @@ class QuizStateMachine {
         state = if (id == null || question == null) {
             QuizState.Empty
         } else {
-            QuizState.Question(id, question, isRetry = question.wordId in answeredWordIds)
+            QuizState.Question(id, question, isRetry = isRetryCandidate(question.wordId))
         }
     }
+
+    /** Inside an exam a word is never a retry: each word is asked once and only the first answer counts. */
+    private fun isRetryCandidate(wordId: Int): Boolean =
+        mode == QuizMode.DAILY && wordId in answeredWordIds
 
     /** Records the user's answer and moves to [QuizState.Submitting]; false when not asking. */
     fun submit(answer: AnswerInput): Boolean {
@@ -124,7 +138,9 @@ class QuizStateMachine {
 
     fun answerSucceeded(result: AnswerResult) {
         val submitting = state as? QuizState.Submitting ?: return
-        answeredWordIds.add(submitting.question.wordId)
+        if (mode == QuizMode.DAILY) {
+            answeredWordIds.add(submitting.question.wordId)
+        }
         state = QuizState.Feedback(
             sessionId = submitting.sessionId,
             question = submitting.question,
@@ -184,7 +200,7 @@ class QuizStateMachine {
             question != null -> QuizState.Question(
                 sessionId = session.sessionId,
                 question = question,
-                isRetry = question.wordId in answeredWordIds,
+                isRetry = isRetryCandidate(question.wordId),
             )
             session.summary != null -> QuizState.Summary(session.summary)
             else -> QuizState.Empty
@@ -199,7 +215,7 @@ class QuizStateMachine {
             feedback.next != null -> QuizState.Question(
                 sessionId = feedback.sessionId,
                 question = feedback.next,
-                isRetry = feedback.next.wordId in answeredWordIds,
+                isRetry = isRetryCandidate(feedback.next.wordId),
             )
             else -> QuizState.Summary(null)
         }

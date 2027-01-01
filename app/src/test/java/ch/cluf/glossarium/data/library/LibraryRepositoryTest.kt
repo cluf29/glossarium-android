@@ -85,6 +85,7 @@ class LibraryRepositoryTest {
         override suspend fun getHome(): HomeSummary = unsupported()
         override suspend fun getProgress(): ProgressSummary = unsupported()
         override suspend fun createSession(): SessionStart = unsupported()
+        override suspend fun createExam(lessonId: Int): ch.cluf.glossarium.data.api.ExamStart = unsupported()
         override suspend fun getSession(id: Int): SessionState = unsupported()
         override suspend fun submitAnswer(
             sessionId: Int,

@@ -33,14 +33,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.R
+import ch.cluf.glossarium.core.MascotMood
+import ch.cluf.glossarium.core.pickIndex
 import ch.cluf.glossarium.data.api.ApiFailure
 import ch.cluf.glossarium.data.api.HomeSummary
+import ch.cluf.glossarium.ui.components.GamificationCard
+import ch.cluf.glossarium.ui.components.MascotBubble
+import ch.cluf.glossarium.ui.components.mascotMessagesRes
 import ch.cluf.glossarium.ui.message
 import kotlinx.coroutines.CancellationException
 
@@ -51,9 +57,10 @@ private sealed interface HomeUiState {
 }
 
 /**
- * Student home (`GET /home`): today's review count, new words, current lesson
- * progress, open session and the big Start/Continue button. Also shortcuts to
- * the Mes leçons / Mes mots tabs and the entry to Réglages.
+ * Student home (`GET /home`): gamification block (Coco, level + XP bar,
+ * streak, badges), today's review count, new words, current lesson progress,
+ * open session and the big Start/Continue button, the ready exam card, plus
+ * shortcuts to the Mes leçons / Mes mots tabs and the entry to Réglages.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +68,7 @@ fun HomeScreen(
     container: AppContainer,
     bottomBar: @Composable () -> Unit,
     onStartQuiz: () -> Unit,
+    onStartExam: (Int) -> Unit,
     onOpenLessons: () -> Unit,
     onOpenWords: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -159,6 +167,7 @@ fun HomeScreen(
                 is HomeUiState.Loaded -> HomeContent(
                     home = current.home,
                     onStartQuiz = onStartQuiz,
+                    onStartExam = onStartExam,
                     onOpenLessons = onOpenLessons,
                     onOpenWords = onOpenWords,
                 )
@@ -171,15 +180,22 @@ fun HomeScreen(
 private fun HomeContent(
     home: HomeSummary,
     onStartQuiz: () -> Unit,
+    onStartExam: (Int) -> Unit,
     onOpenLessons: () -> Unit,
     onOpenWords: () -> Unit,
 ) {
+    val gamification = home.gamification
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (gamification != null) {
+            MascotBubble(message = cocoHomeMessage(home))
+            GamificationCard(gamification = gamification)
+        }
+
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -277,6 +293,45 @@ private fun HomeContent(
             }
         }
 
+        home.examReady?.let { ready ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_exam_ready_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = ready.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_exam_ready_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = { onStartExam(ready.lessonId) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (ready.open) R.string.exam_action_continue else R.string.exam_action_start,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+
         Text(
             text = stringResource(
                 R.string.home_totals,
@@ -316,6 +371,25 @@ private fun HomeContent(
             )
         }
     }
+}
+
+@Composable
+private fun cocoHomeMessage(home: HomeSummary): String {
+    val gamification = home.gamification
+    val showWork = home.openSession != null || !home.upToDate
+    val streakCheer = if (gamification != null && gamification.streak >= 2) {
+        stringResource(R.string.mascot_streak_cheer, gamification.streak)
+    } else {
+        null
+    }
+    val mood = if (showWork) MascotMood.SESSION else MascotMood.HOME
+    val messages = stringArrayResource(mascotMessagesRes(mood))
+    val seed = if (showWork) {
+        home.dueToday + home.newAvailable
+    } else {
+        (gamification?.daysActive ?: 0) + (gamification?.sessionsFinished ?: 0)
+    }
+    return streakCheer ?: messages[pickIndex(seed, messages.size)]
 }
 
 @Composable

@@ -461,4 +461,375 @@ class ParsersTest {
         assertMalformed { ApiParsers.parseAnswerResult("""{"correct": true, "expected": "chat", "next": "nope"}""") }
         assertMalformed { ApiParsers.parseAnswerResult("not json") }
     }
+
+    private val questionDictation = """
+        {
+          "wordId": 42,
+          "exercise": "dictation",
+          "direction": "fr_en",
+          "prompt": "la chaise",
+          "spokenText": "chair",
+          "index": 4,
+          "total": 10
+        }
+    """.trimIndent()
+
+    private val gamificationJson = """
+        {
+          "xp": 430,
+          "level": 3,
+          "levelName": "Explorateur",
+          "levelMinXp": 250,
+          "nextLevelXp": 450,
+          "streak": 4,
+          "bestStreak": 6,
+          "daysActive": 12,
+          "sessionsFinished": 18,
+          "lessonsValidated": 2,
+          "badges": [
+            {"id": "first-session", "title": "Première session", "emoji": "🎉", "unlocked": true},
+            {"id": "streak-3", "title": "3 jours d'affilée", "emoji": "🔥", "unlocked": true},
+            {"id": "mastered-10", "title": "10 mots maîtrisés", "emoji": "🧠", "unlocked": false}
+          ]
+        }
+    """.trimIndent()
+
+    private val examSummaryJson = """
+        {
+          "total": 10,
+          "firstTryCorrect": 9,
+          "wrongWords": [{"wordId": 12, "sourceText": "chair", "targetText": "la chaise"}],
+          "xpGained": 140,
+          "gamification": $gamificationJson,
+          "exam": {
+            "lessonId": 3,
+            "lessonTitle": "Unit 2 — Animals",
+            "percent": 90,
+            "required": 8,
+            "passPercent": 80,
+            "passed": true,
+            "alreadyValidated": false
+          }
+        }
+    """.trimIndent()
+
+    @Test
+    fun `parseSessionStart reads a dictation question with spokenText and no options`() {
+        val start = ApiParsers.parseSessionStart("""{"sessionId": 77, "question": $questionDictation}""")
+        assertEquals(77, start.sessionId)
+        val q = start.question!!
+        assertEquals(42, q.wordId)
+        assertEquals(ExerciseKind.DICTATION, q.exercise)
+        assertEquals(QuestionDirection.FR_EN, q.direction)
+        assertEquals("la chaise", q.prompt)
+        assertEquals("chair", q.spokenText)
+        assertTrue(q.options.isEmpty())
+        assertEquals(4, q.index)
+        assertEquals(10, q.total)
+    }
+
+    @Test
+    fun `parseSessionStart tolerates a dictation question without spokenText`() {
+        val body = """
+            {
+              "sessionId": 77,
+              "question": {
+                "wordId": 42,
+                "exercise": "dictation",
+                "direction": "fr_en",
+                "prompt": "la chaise",
+                "index": 1,
+                "total": 2
+              }
+            }
+        """.trimIndent()
+        val q = ApiParsers.parseSessionStart(body).question!!
+        assertEquals(ExerciseKind.DICTATION, q.exercise)
+        assertNull(q.spokenText)
+    }
+
+    @Test
+    fun `parseExamStart reads lesson, question and exam goal`() {
+        val body = """
+            {
+              "sessionId": 77,
+              "lessonId": 3,
+              "lessonTitle": "Unit 2 — Animals",
+              "question": $questionDictation,
+              "exam": {"passPercent": 80, "required": 4, "total": 5}
+            }
+        """.trimIndent()
+        val start = ApiParsers.parseExamStart(body)
+        assertEquals(77, start.sessionId)
+        assertEquals(3, start.lessonId)
+        assertEquals("Unit 2 — Animals", start.lessonTitle)
+        assertEquals(ExerciseKind.DICTATION, start.question!!.exercise)
+        assertEquals("chair", start.question.spokenText)
+        assertEquals(ExamGoal(passPercent = 80, required = 4, total = 5), start.exam)
+    }
+
+    @Test
+    fun `parseExamStart tolerates null question and absent exam goal`() {
+        val start = ApiParsers.parseExamStart(
+            """{"sessionId": 77, "lessonId": 3, "lessonTitle": "Unit 2", "question": null}""",
+        )
+        assertEquals(77, start.sessionId)
+        assertNull(start.question)
+        assertNull(start.exam)
+        assertMalformed { ApiParsers.parseExamStart("""{"sessionId": 77, "lessonId": 3}""") }
+        assertMalformed {
+            ApiParsers.parseExamStart(
+                """{"sessionId": 77, "lessonId": 3, "lessonTitle": "Unit 2", "exam": {"passPercent": "x"}}""",
+            )
+        }
+    }
+
+    @Test
+    fun `parseAnswerResult reads an exam summary with xpGained and gamification`() {
+        val result = ApiParsers.parseAnswerResult(
+            """{"correct": true, "expected": "chair", "next": null, "summary": $examSummaryJson}""",
+        )
+        val summary = result.summary!!
+        assertEquals(10, summary.total)
+        assertEquals(9, summary.firstTryCorrect)
+        assertEquals(140, summary.xpGained)
+        assertEquals(WrongWord(12, "chair", "la chaise"), summary.wrongWords[0])
+
+        val gamification = summary.gamification!!
+        assertEquals(430, gamification.xp)
+        assertEquals(3, gamification.level)
+        assertEquals("Explorateur", gamification.levelName)
+        assertEquals(250, gamification.levelMinXp)
+        assertEquals(450, gamification.nextLevelXp)
+        assertEquals(4, gamification.streak)
+        assertEquals(6, gamification.bestStreak)
+        assertEquals(12, gamification.daysActive)
+        assertEquals(18, gamification.sessionsFinished)
+        assertEquals(2, gamification.lessonsValidated)
+        assertEquals(3, gamification.badges.size)
+        assertEquals(
+            GamificationBadge("first-session", "Première session", "🎉", true),
+            gamification.badges[0],
+        )
+        assertEquals("mastered-10", gamification.badges[2].id)
+        assertFalse(gamification.badges[2].unlocked)
+
+        val exam = summary.exam!!
+        assertEquals(3, exam.lessonId)
+        assertEquals("Unit 2 — Animals", exam.lessonTitle)
+        assertEquals(90, exam.percent)
+        assertEquals(8, exam.required)
+        assertEquals(80, exam.passPercent)
+        assertTrue(exam.passed)
+        assertFalse(exam.alreadyValidated)
+    }
+
+    @Test
+    fun `parseAnswerResult keeps old 0_1_x summaries without new fields`() {
+        val result = ApiParsers.parseAnswerResult(
+            """{"correct": false, "expected": "chien", "next": null, "summary": $summaryJson}""",
+        )
+        val summary = result.summary!!
+        assertEquals(3, summary.total)
+        assertNull(summary.xpGained)
+        assertNull(summary.gamification)
+        assertNull(summary.exam)
+    }
+
+    @Test
+    fun `parseAnswerResult reads a failed exam summary with a null lesson id`() {
+        val body = """
+            {
+              "correct": false,
+              "expected": "chair",
+              "next": null,
+              "summary": {
+                "total": 5,
+                "firstTryCorrect": 2,
+                "wrongWords": [],
+                "xpGained": 20,
+                "exam": {
+                  "lessonId": null,
+                  "lessonTitle": null,
+                  "percent": 40,
+                  "required": 4,
+                  "passPercent": 80,
+                  "passed": false,
+                  "alreadyValidated": false
+                }
+              }
+            }
+        """.trimIndent()
+        val summary = ApiParsers.parseAnswerResult(body).summary!!
+        assertNull(summary.gamification)
+        val exam = summary.exam!!
+        assertNull(exam.lessonId)
+        assertNull(exam.lessonTitle)
+        assertEquals(40, exam.percent)
+        assertFalse(exam.passed)
+    }
+
+    @Test
+    fun `parseHome reads gamification and a ready exam`() {
+        val body = """
+            {
+              "dueToday": 0,
+              "newAvailable": 0,
+              "currentLesson": null,
+              "totals": {
+                "lessons": 2, "words": 8, "seen": 8, "dueToday": 0, "mastered": 4,
+                "byBox": {"1": 0, "2": 0, "3": 2, "4": 2, "5": 4}
+              },
+              "openSession": null,
+              "upToDate": true,
+              "examReady": {"lessonId": 3, "title": "Unit 2 — Animals", "open": false},
+              "gamification": $gamificationJson
+            }
+        """.trimIndent()
+        val home = ApiParsers.parseHome(body)
+        val ready = home.examReady!!
+        assertEquals(3, ready.lessonId)
+        assertEquals("Unit 2 — Animals", ready.title)
+        assertFalse(ready.open)
+        assertEquals(430, home.gamification!!.xp)
+        assertEquals(3, home.gamification.level)
+    }
+
+    @Test
+    fun `parseHome tolerates a null or absent examReady and gamification`() {
+        val body = """
+            {
+              "dueToday": 1,
+              "newAvailable": 2,
+              "currentLesson": null,
+              "totals": {
+                "lessons": 1, "words": 3, "seen": 1, "dueToday": 1, "mastered": 0,
+                "byBox": {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0}
+              },
+              "openSession": null,
+              "upToDate": false,
+              "examReady": null
+            }
+        """.trimIndent()
+        val home = ApiParsers.parseHome(body)
+        assertNull(home.examReady)
+        assertNull(home.gamification)
+        assertMalformed {
+            ApiParsers.parseHome(
+                """{"dueToday":1,"newAvailable":0,"currentLesson":null,"totals":{"lessons":0,"words":0,"seen":0,"dueToday":0,"mastered":0,"byBox":{}},"openSession":null,"upToDate":true,"gamification":"nope"}""",
+            )
+        }
+    }
+
+    @Test
+    fun `parseProgress reads the exam status of each lesson`() {
+        val body = """
+            {
+              "lessons": [
+                {
+                  "lessonId": 3, "title": "Unit 2 — Animals", "role": "shared",
+                  "total": 10, "seen": 10, "dueToday": 0, "mastered": 4,
+                  "byBox": {"1": 0, "2": 0, "3": 2, "4": 4, "5": 4},
+                  "exam": {
+                    "unlocked": true,
+                    "open": false,
+                    "validated": true,
+                    "validatedAt": "2027-01-08T17:12:00+00:00",
+                    "attempts": 2,
+                    "lastPercent": 90,
+                    "lastAttemptAt": "2027-01-09T16:05:00+00:00",
+                    "bestPercent": 100,
+                    "canRetry": true,
+                    "retryFrom": null,
+                    "required": 8,
+                    "passPercent": 80
+                  }
+                },
+                {
+                  "lessonId": 4, "title": "Colours", "role": "owner",
+                  "total": 3, "seen": 1, "dueToday": 0, "mastered": 0,
+                  "byBox": {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0},
+                  "exam": {
+                    "unlocked": false,
+                    "open": false,
+                    "validated": false,
+                    "validatedAt": null,
+                    "attempts": 0,
+                    "lastPercent": null,
+                    "lastAttemptAt": null,
+                    "bestPercent": null,
+                    "canRetry": false,
+                    "retryFrom": null,
+                    "required": 3,
+                    "passPercent": 80
+                  }
+                },
+                {
+                  "lessonId": 5, "title": "Old lesson", "role": "owner",
+                  "total": 2, "seen": 2, "dueToday": 0, "mastered": 0,
+                  "byBox": {"1": 2, "2": 0, "3": 0, "4": 0, "5": 0}
+                }
+              ],
+              "totals": {
+                "total": 15, "seen": 13, "dueToday": 0, "mastered": 4,
+                "byBox": {"1": 3, "2": 0, "3": 2, "4": 4, "5": 4}
+              }
+            }
+        """.trimIndent()
+        val progress = ApiParsers.parseProgress(body)
+        val exam = progress.lessons[0].exam!!
+        assertTrue(exam.unlocked)
+        assertFalse(exam.open)
+        assertTrue(exam.validated)
+        assertEquals("2027-01-08T17:12:00+00:00", exam.validatedAt)
+        assertEquals(2, exam.attempts)
+        assertEquals(90, exam.lastPercent)
+        assertEquals("2027-01-09T16:05:00+00:00", exam.lastAttemptAt)
+        assertEquals(100, exam.bestPercent)
+        assertTrue(exam.canRetry)
+        assertNull(exam.retryFrom)
+        assertEquals(8, exam.required)
+        assertEquals(80, exam.passPercent)
+
+        val locked = progress.lessons[1].exam!!
+        assertFalse(locked.unlocked)
+        assertFalse(locked.canRetry)
+        assertNull(locked.validatedAt)
+        assertNull(locked.bestPercent)
+
+        assertNull(progress.lessons[2].exam)
+    }
+
+    @Test
+    fun `parseSessionState reads optional exam fields and tolerates old responses`() {
+        val examState = ApiParsers.parseSessionState(
+            """
+                {
+                  "sessionId": 99,
+                  "kind": "exam",
+                  "lessonId": 3,
+                  "lessonTitle": "Unit 2 — Animals",
+                  "finished": true,
+                  "question": null,
+                  "index": 10,
+                  "total": 10,
+                  "summary": $examSummaryJson
+                }
+            """.trimIndent(),
+        )
+        assertEquals(99, examState.sessionId)
+        assertEquals("exam", examState.kind)
+        assertEquals(3, examState.lessonId)
+        assertEquals("Unit 2 — Animals", examState.lessonTitle)
+        assertTrue(examState.finished)
+        assertEquals(3, examState.summary!!.exam!!.lessonId)
+
+        val oldState = ApiParsers.parseSessionState(
+            """{"sessionId": 42, "finished": false, "question": $questionTyping, "index": 4, "total": 15}""",
+        )
+        assertNull(oldState.kind)
+        assertNull(oldState.lessonId)
+        assertNull(oldState.lessonTitle)
+        assertNull(oldState.summary)
+    }
 }

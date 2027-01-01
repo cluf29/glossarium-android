@@ -8,16 +8,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,9 +41,13 @@ import androidx.compose.ui.unit.dp
 import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.R
 import ch.cluf.glossarium.core.BoxStage
+import ch.cluf.glossarium.core.ExamUiState
 import ch.cluf.glossarium.core.boxCounts
 import ch.cluf.glossarium.core.currentLessonId
+import ch.cluf.glossarium.core.examUiState
+import ch.cluf.glossarium.core.formatExamDate
 import ch.cluf.glossarium.data.api.ApiFailure
+import ch.cluf.glossarium.data.api.LessonExam
 import ch.cluf.glossarium.data.api.LessonProgress
 import ch.cluf.glossarium.data.api.ProgressSummary
 import ch.cluf.glossarium.data.api.ProgressTotals
@@ -56,14 +63,17 @@ private sealed interface LessonsUiState {
 
 /**
  * Mes leçons (`GET /progress` only): global progress synthesis (seen/total,
- * due today, mastered, readable box stages), then one card per accessible
- * lesson with the current lesson highlighted. No separate progress screen.
+ * due today, mastered, readable box stages), validated-lesson count, then one
+ * card per accessible lesson with the current lesson highlighted and its exam
+ * state (locked / ready / open / blocked until tomorrow / validated). No
+ * separate progress screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LessonsScreen(
     container: AppContainer,
     bottomBar: @Composable () -> Unit,
+    onStartExam: (Int) -> Unit,
     onUnauthorized: () -> Unit,
 ) {
     var reloadToken by remember { mutableIntStateOf(0) }
@@ -110,14 +120,20 @@ fun LessonsScreen(
                     failure = current.failure,
                     onRetry = { reloadToken++ },
                 )
-                is LessonsUiState.Loaded -> LessonsContent(current.progress)
+                is LessonsUiState.Loaded -> LessonsContent(
+                    progress = current.progress,
+                    onStartExam = onStartExam,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LessonsContent(progress: ProgressSummary) {
+private fun LessonsContent(
+    progress: ProgressSummary,
+    onStartExam: (Int) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -133,9 +149,26 @@ private fun LessonsContent(progress: ProgressSummary) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            if (progress.lessons.any { it.exam != null }) {
+                val validated = progress.lessons.count { it.exam?.validated == true }
+                Text(
+                    text = stringResource(
+                        R.string.lessons_validated_count,
+                        validated,
+                        progress.lessons.size,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val currentId = currentLessonId(progress.lessons)
             progress.lessons.forEach { lesson ->
-                LessonCard(lesson = lesson, isCurrent = lesson.lessonId == currentId)
+                LessonCard(
+                    lesson = lesson,
+                    isCurrent = lesson.lessonId == currentId,
+                    onStartExam = onStartExam,
+                )
             }
         }
     }
@@ -246,6 +279,7 @@ private fun SummaryTile(
 private fun LessonCard(
     lesson: LessonProgress,
     isCurrent: Boolean,
+    onStartExam: (Int) -> Unit,
 ) {
     val modifier = Modifier.fillMaxWidth()
     if (isCurrent) {
@@ -257,11 +291,11 @@ private fun LessonCard(
             ),
             border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
         ) {
-            LessonCardBody(lesson, isCurrent)
+            LessonCardBody(lesson, isCurrent, onStartExam)
         }
     } else {
         Card(modifier = modifier) {
-            LessonCardBody(lesson, isCurrent)
+            LessonCardBody(lesson, isCurrent, onStartExam)
         }
     }
 }
@@ -270,6 +304,7 @@ private fun LessonCard(
 private fun LessonCardBody(
     lesson: LessonProgress,
     isCurrent: Boolean,
+    onStartExam: (Int) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -347,6 +382,115 @@ private fun LessonCardBody(
                 },
                 textAlign = TextAlign.End,
             )
+        }
+
+        lesson.exam?.let { exam ->
+            ExamRow(
+                exam = exam,
+                lessonId = lesson.lessonId,
+                onStartExam = onStartExam,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExamRow(
+    exam: LessonExam,
+    lessonId: Int,
+    onStartExam: (Int) -> Unit,
+) {
+    val state = examUiState(exam)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (exam.validated) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(R.string.lessons_exam_validated_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                val validatedDate = formatExamDate(exam.validatedAt)
+                if (validatedDate.isNotEmpty()) {
+                    Text(
+                        text = validatedDate,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (exam.attempts > 0 && exam.bestPercent != null) {
+            Text(
+                text = stringResource(R.string.lessons_exam_best, exam.bestPercent),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when (state) {
+            ExamUiState.OPEN -> OutlinedButton(
+                onClick = { onStartExam(lessonId) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.exam_action_continue))
+            }
+
+            ExamUiState.VALIDATED -> OutlinedButton(
+                onClick = { onStartExam(lessonId) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.exam_action_retake))
+            }
+
+            ExamUiState.READY -> Button(
+                onClick = { onStartExam(lessonId) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.exam_action_ready))
+            }
+
+            ExamUiState.BLOCKED -> {
+                Button(
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.exam_action_retry_tomorrow))
+                }
+                val retryDate = formatExamDate(exam.retryFrom)
+                if (retryDate.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.lessons_exam_retry_from, retryDate),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            ExamUiState.LOCKED -> Text(
+                text = stringResource(R.string.exam_locked_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            null -> Unit
         }
     }
 }

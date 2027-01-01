@@ -5,6 +5,32 @@ All notable user-visible changes to Glossarium are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.0.0 — 2027-01-01
+
+### Added
+
+- **Lesson exams** — once every word of a lesson has been seen, take a
+  writing-only exam (listening dictation and typed translation, no multiple
+  choice) from the new “Examen prêt” card on Home or the Exam button in
+  Mes leçons. 80 % of first-try answers validates the lesson (badge kept for
+  good); below that, the exam can be retried tomorrow and the missed words
+  come back in the next daily session.
+- **Dictation** — the English word is read aloud by text-to-speech (en-GB),
+  played once automatically and replayable with the Écouter button. The
+  English word is never shown on screen: the French translation is the hint,
+  and the question stays playable without a speech engine.
+- **Exam result screen** — score and percentage, pass mark, validated badge
+  (or “Encore réussi !”), retry-tomorrow message, missed words with Écouter,
+  and buttons back to Mes leçons or Home.
+- **Rewards** — level and name with an XP progress bar, daily streak 🔥,
+  badges, Coco the parrot 🦜 with encouraging messages, and varied feedback
+  titles. XP gained, level bar, streak and Coco also appear at the end of
+  daily sessions and exams. Subtle Compose animations, no sound.
+- **Mes leçons** — validated lesson counter and per-lesson exam state:
+  locked, ready, continue, retry tomorrow (with date) or validated.
+- **Accueil** — gamification block (Coco, level, XP bar, streak, badges) and
+  the ready-exam card; everything still works against a 0.1.x server.
+
 ## 0.1.1 — 2027-01-01
 
 ### Fixed

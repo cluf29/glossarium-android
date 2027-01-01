@@ -3,6 +3,7 @@ package ch.cluf.glossarium.quiz
 import ch.cluf.glossarium.data.api.AnswerInput
 import ch.cluf.glossarium.data.api.AnswerResult
 import ch.cluf.glossarium.data.api.ApiFailure
+import ch.cluf.glossarium.data.api.ExamSummary
 import ch.cluf.glossarium.data.api.ExerciseKind
 import ch.cluf.glossarium.data.api.QuestionDirection
 import ch.cluf.glossarium.data.api.QuizQuestion
@@ -393,5 +394,164 @@ class QuizStateMachineTest {
 
         started(machine)
         assertEquals(QuizState.Question(10, question(1), isRetry = false), machine.state)
+    }
+
+    private fun examQuestion(
+        wordId: Int,
+        index: Int = 1,
+        total: Int = 2,
+    ) = question(wordId, index = index, total = total, exercise = ExerciseKind.DICTATION)
+        .copy(spokenText = "chair-$wordId")
+
+    private val passedExamSummary = SessionSummary(
+        total = 2,
+        firstTryCorrect = 2,
+        wrongWords = emptyList(),
+        xpGained = 70,
+        gamification = null,
+        exam = ExamSummary(
+            lessonId = 3,
+            lessonTitle = "Animals",
+            percent = 100,
+            required = 2,
+            passPercent = 80,
+            passed = true,
+            alreadyValidated = false,
+        ),
+    )
+
+    @Test
+    fun `exam session starts a dictation question and never marks a retry`() {
+        val machine = QuizStateMachine()
+        machine.startLoading(QuizMode.EXAM)
+        assertEquals(QuizState.Loading, machine.state)
+        val first = examQuestion(1, index = 1)
+        machine.sessionStarted(SessionStart(20, first))
+        assertEquals(QuizState.Question(20, first, isRetry = false), machine.state)
+
+        assertTrue(machine.submit(AnswerInput.Text("chair")))
+        machine.answerSucceeded(
+            AnswerResult(
+                correct = true,
+                expected = "chair",
+                next = examQuestion(1, index = 2),
+                summary = null,
+            ),
+        )
+        val feedback = machine.state as QuizState.Feedback
+        assertTrue(feedback.correct)
+        assertFalse(feedback.isRetry)
+        assertEquals(ExerciseKind.DICTATION, feedback.question.exercise)
+        assertTrue(machine.next())
+        // Even a repeated word id stays a plain question in an exam: no retry badge.
+        assertEquals(
+            QuizState.Question(20, examQuestion(1, index = 2), isRetry = false),
+            machine.state,
+        )
+    }
+
+    @Test
+    fun `exam ends on its summary with the exam block`() {
+        val machine = QuizStateMachine()
+        machine.startLoading(QuizMode.EXAM)
+        val first = examQuestion(1, index = 1)
+        machine.sessionStarted(SessionStart(20, first))
+        assertTrue(machine.submit(AnswerInput.Text("chair")))
+        machine.answerSucceeded(
+            AnswerResult(
+                correct = true,
+                expected = "chair",
+                next = null,
+                summary = passedExamSummary,
+            ),
+        )
+        assertTrue(machine.next())
+        assertEquals(QuizState.Summary(passedExamSummary), machine.state)
+        val exam = (machine.state as QuizState.Summary).summary!!.exam!!
+        assertTrue(exam.passed)
+        assertEquals(3, exam.lessonId)
+        assertEquals(100, exam.percent)
+    }
+
+    @Test
+    fun `exam failed summary keeps the retry-tomorrow exam fields`() {
+        val failed = SessionSummary(
+            total = 5,
+            firstTryCorrect = 3,
+            wrongWords = listOf(WrongWord(12, "chair", "la chaise")),
+            xpGained = 30,
+            exam = ExamSummary(
+                lessonId = 3,
+                lessonTitle = "Animals",
+                percent = 60,
+                required = 4,
+                passPercent = 80,
+                passed = false,
+                alreadyValidated = false,
+            ),
+        )
+        val machine = QuizStateMachine()
+        machine.startLoading(QuizMode.EXAM)
+        machine.sessionStarted(SessionStart(20, examQuestion(1, index = 5, total = 5)))
+        assertTrue(machine.submit(AnswerInput.Text("chair")))
+        machine.answerSucceeded(AnswerResult(false, "chair", null, failed))
+        assertTrue(machine.next())
+        val summary = (machine.state as QuizState.Summary).summary!!
+        assertFalse(summary.exam!!.passed)
+        assertEquals(4, summary.exam.required)
+        assertEquals(80, summary.exam.passPercent)
+        assertEquals(1, summary.wrongWords.size)
+    }
+
+    @Test
+    fun `exam answer failure resyncs to the server state without retry`() {
+        val machine = QuizStateMachine()
+        machine.startLoading(QuizMode.EXAM)
+        val first = examQuestion(1, index = 1)
+        machine.sessionStarted(SessionStart(20, first))
+        assertTrue(machine.submit(AnswerInput.Text("chair")))
+        machine.answerFailed(ApiFailure.Offline)
+        assertTrue(machine.beginResync())
+        machine.resynced(
+            SessionState(
+                sessionId = 20,
+                finished = false,
+                question = examQuestion(1, index = 2),
+                index = 2,
+                total = 2,
+                summary = null,
+                kind = "exam",
+                lessonId = 3,
+                lessonTitle = "Animals",
+            ),
+        )
+        assertEquals(
+            QuizState.Question(20, examQuestion(1, index = 2), isRetry = false),
+            machine.state,
+        )
+    }
+
+    @Test
+    fun `exam resync to a finished session shows the exam summary`() {
+        val machine = QuizStateMachine()
+        machine.startLoading(QuizMode.EXAM)
+        machine.sessionStarted(SessionStart(20, examQuestion(1, index = 2)))
+        assertTrue(machine.submit(AnswerInput.Text("chair")))
+        machine.answerFailed(ApiFailure.Server)
+        assertTrue(machine.beginResync())
+        machine.resynced(
+            SessionState(
+                sessionId = 20,
+                finished = true,
+                question = null,
+                index = 2,
+                total = 2,
+                summary = passedExamSummary,
+                kind = "exam",
+                lessonId = 3,
+                lessonTitle = "Animals",
+            ),
+        )
+        assertEquals(QuizState.Summary(passedExamSummary), machine.state)
     }
 }

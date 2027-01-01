@@ -31,20 +31,23 @@ import ch.cluf.glossarium.ui.screens.QuizScreen
 import ch.cluf.glossarium.ui.screens.SettingsScreen
 import ch.cluf.glossarium.ui.screens.WordsScreen
 
-/** Screens pushed above the tab bar (quiz and settings). */
+/** Screens pushed above the tab bar (quiz, lesson exam and settings). */
 sealed interface Dest {
     data object Quiz : Dest
+    data class Exam(val lessonId: Int) : Dest
     data object Settings : Dest
 }
 
 private fun destKey(dest: Dest): String = when (dest) {
     Dest.Quiz -> "quiz"
+    is Dest.Exam -> "exam:${dest.lessonId}"
     Dest.Settings -> "settings"
 }
 
-private fun destFromKey(key: String): Dest? = when (key) {
-    "quiz" -> Dest.Quiz
-    "settings" -> Dest.Settings
+private fun destFromKey(key: String): Dest? = when {
+    key == "quiz" -> Dest.Quiz
+    key == "settings" -> Dest.Settings
+    key.startsWith("exam:") -> key.removePrefix("exam:").toIntOrNull()?.let(Dest::Exam)
     else -> null
 }
 
@@ -95,7 +98,11 @@ fun GlossariumAppRoot(container: AppContainer) {
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
     }
 
-    BackHandler(enabled = stack.isNotEmpty() && stack.last() != Dest.Quiz) {
+    BackHandler(
+        enabled = stack.isNotEmpty() &&
+            stack.last() != Dest.Quiz &&
+            stack.last() !is Dest.Exam,
+    ) {
         popDest()
     }
     BackHandler(enabled = stack.isEmpty() && tab != MainTab.Home) {
@@ -117,12 +124,13 @@ fun GlossariumAppRoot(container: AppContainer) {
                 },
             )
 
-            is ConnectionState.Connected -> when (stack.lastOrNull()) {
+            is ConnectionState.Connected -> when (val dest = stack.lastOrNull()) {
                 null -> when (tab) {
                     MainTab.Home -> HomeScreen(
                         container = container,
                         bottomBar = bottomBar,
                         onStartQuiz = { stack.add(Dest.Quiz) },
+                        onStartExam = { lessonId -> stack.add(Dest.Exam(lessonId)) },
                         onOpenLessons = { tab = MainTab.Lessons },
                         onOpenWords = { tab = MainTab.Words },
                         onOpenSettings = { stack.add(Dest.Settings) },
@@ -132,6 +140,7 @@ fun GlossariumAppRoot(container: AppContainer) {
                     MainTab.Lessons -> LessonsScreen(
                         container = container,
                         bottomBar = bottomBar,
+                        onStartExam = { lessonId -> stack.add(Dest.Exam(lessonId)) },
                         onUnauthorized = { signOut(R.string.login_expired) },
                     )
 
@@ -144,7 +153,29 @@ fun GlossariumAppRoot(container: AppContainer) {
 
                 Dest.Quiz -> QuizScreen(
                     viewModel = quizViewModel,
-                    onExit = popDest,
+                    examLessonId = null,
+                    onGoLessons = {
+                        popDest()
+                        tab = MainTab.Lessons
+                    },
+                    onGoHome = {
+                        popDest()
+                        tab = MainTab.Home
+                    },
+                    onUnauthorized = { signOut(R.string.login_expired) },
+                )
+
+                is Dest.Exam -> QuizScreen(
+                    viewModel = quizViewModel,
+                    examLessonId = dest.lessonId,
+                    onGoLessons = {
+                        popDest()
+                        tab = MainTab.Lessons
+                    },
+                    onGoHome = {
+                        popDest()
+                        tab = MainTab.Home
+                    },
                     onUnauthorized = { signOut(R.string.login_expired) },
                 )
 
