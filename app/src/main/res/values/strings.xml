@@ -9,6 +9,7 @@
     <string name="login_connect">Se connecter</string>
     <string name="login_starting">Ouverture du navigateur…</string>
     <string name="login_waiting">Connecte-toi dans le navigateur, puis reviens ici.</string>
+    <string name="login_continue">J’ai autorisé — continuer</string>
     <string name="login_cancel">Annuler</string>
     <string name="login_url_invalid">Adresse invalide : elle doit commencer par https://</string>
     <string name="login_browser_error">Impossible d’ouvrir le navigateur</string>

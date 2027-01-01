@@ -5,6 +5,16 @@ All notable user-visible changes to Glossarium are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 — 2027-01-01
+
+### Fixed
+
+- **Nextcloud sign-in** (Login Flow v2): sign-in now completes after granting
+  access in the browser. The pending connection is kept when the app goes to
+  the background or is recreated, the app checks the authorisation as soon as
+  you return to it, and a “I have authorised — continue” button triggers the
+  check immediately.
+
 ## 0.1.0 — 2027-01-01
 
 First release: the student companion app for Glossarium (Nextcloud).

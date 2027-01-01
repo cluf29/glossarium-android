@@ -1,0 +1,1 @@
+Glossarium 0.1.1: fixed Nextcloud sign-in — the authorisation granted in the browser is now picked up when you return to the app.

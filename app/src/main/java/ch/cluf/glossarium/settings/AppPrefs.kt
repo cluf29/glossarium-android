@@ -1,12 +1,15 @@
 package ch.cluf.glossarium.settings
 
 import android.content.Context
+import ch.cluf.glossarium.data.net.PendingLoginFlow
 
 /**
  * App preferences in SharedPreferences("glossarium_prefs", MODE_PRIVATE):
- * only `nextcloud_url`, `nextcloud_login`, `nextcloud_app_password` (encrypted)
- * and `linked`. No lesson, word, progress or session is stored locally.
- * No secret is ever logged or exported.
+ * `nextcloud_url`, `nextcloud_login`, `nextcloud_app_password` (encrypted)
+ * and `linked`, plus the non-secret state of a Login Flow v2 in progress
+ * (`login_flow_server`, `login_flow_poll_endpoint`, `login_flow_token`) while
+ * the user authorises in the browser. No lesson, word, progress or session is
+ * stored locally. No secret is ever logged or exported.
  */
 class AppPrefs(context: Context) {
 
@@ -46,8 +49,37 @@ class AppPrefs(context: Context) {
         get() = ConnectionState.resolve(linked, nextcloudUrl, login, appPassword)
 
     /**
+     * Login Flow v2 waiting for the browser authorisation, persisted so polling
+     * resumes when the user returns from the browser (recreated activity,
+     * restarted process). Null when no flow is in progress or when the stored
+     * values are incomplete or leave the stored HTTPS origin.
+     */
+    var pendingLoginFlow: PendingLoginFlow?
+        get() = PendingLoginFlow.fromStored(
+            prefs.getString(KEY_LOGIN_FLOW_SERVER, null),
+            prefs.getString(KEY_LOGIN_FLOW_ENDPOINT, null),
+            prefs.getString(KEY_LOGIN_FLOW_TOKEN, null),
+        )
+        set(value) {
+            val editor = prefs.edit()
+            if (value == null) {
+                editor.remove(KEY_LOGIN_FLOW_SERVER)
+                    .remove(KEY_LOGIN_FLOW_ENDPOINT)
+                    .remove(KEY_LOGIN_FLOW_TOKEN)
+            } else {
+                editor.putString(KEY_LOGIN_FLOW_SERVER, value.serverUrl)
+                    .putString(KEY_LOGIN_FLOW_ENDPOINT, value.pollEndpoint)
+                    .putString(KEY_LOGIN_FLOW_TOKEN, value.token)
+            }
+            // Synchronous write: the app goes to the browser right after saving,
+            // and the poll must survive a process restart while it is open.
+            editor.commit()
+        }
+
+    /**
      * Saves the Login Flow v2 result atomically: URL entered by the user,
-     * login name, encrypted app password and the linked flag.
+     * login name, encrypted app password and the linked flag. Clears the
+     * pending Login Flow state at the same time.
      */
     fun saveLink(serverUrl: String, loginName: String, appPassword: String) {
         val normalizedUrl = serverUrl.trim().trimEnd('/')
@@ -58,16 +90,22 @@ class AppPrefs(context: Context) {
             .putString(KEY_LOGIN, normalizedLogin)
             .putString(KEY_APP_PASSWORD, encrypted)
             .putBoolean(KEY_LINKED, true)
+            .remove(KEY_LOGIN_FLOW_SERVER)
+            .remove(KEY_LOGIN_FLOW_ENDPOINT)
+            .remove(KEY_LOGIN_FLOW_TOKEN)
             .commit()
     }
 
-    /** Clears the URL, login, app password and linked flag (logout / HTTP 401). */
+    /** Clears the URL, login, app password, linked flag and pending Login Flow (logout / HTTP 401). */
     fun clearLink() {
         prefs.edit()
             .remove(KEY_NEXTCLOUD_URL)
             .remove(KEY_LOGIN)
             .remove(KEY_APP_PASSWORD)
             .remove(KEY_LINKED)
+            .remove(KEY_LOGIN_FLOW_SERVER)
+            .remove(KEY_LOGIN_FLOW_ENDPOINT)
+            .remove(KEY_LOGIN_FLOW_TOKEN)
             .commit()
     }
 
@@ -83,5 +121,8 @@ class AppPrefs(context: Context) {
         const val KEY_LOGIN = "nextcloud_login"
         const val KEY_APP_PASSWORD = "nextcloud_app_password"
         const val KEY_LINKED = "linked"
+        const val KEY_LOGIN_FLOW_SERVER = "login_flow_server"
+        const val KEY_LOGIN_FLOW_ENDPOINT = "login_flow_poll_endpoint"
+        const val KEY_LOGIN_FLOW_TOKEN = "login_flow_token"
     }
 }

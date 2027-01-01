@@ -25,12 +25,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,54 +41,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.R
 import ch.cluf.glossarium.data.net.GlossariumClient
-import ch.cluf.glossarium.data.net.LoginFlowPendingException
-import ch.cluf.glossarium.data.net.LoginFlowSession
+import ch.cluf.glossarium.data.net.LoginFlowPolling
+import ch.cluf.glossarium.data.net.PendingLoginFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val POLL_INTERVAL_MS = 2_000L
-private const val MAX_POLL_ATTEMPTS = 60 // ~2 minutes
-
-/** Sentinel meaning "no Login Flow in progress"; keeps the saved state non-null. */
-private val NoPendingSession = LoginFlowSession("", "", "", "")
-
-private val LoginFlowSessionSaver: Saver<LoginFlowSession, Any> = Saver(
-    save = { session ->
-        if (session.token.isEmpty()) {
-            emptyList<String>()
-        } else {
-            listOf(session.serverUrl, session.loginUrl, session.pollEndpoint, session.token)
-        }
-    },
-    restore = { saved ->
-        val parts = saved as? List<*>
-        if (parts == null || parts.size != 4) {
-            NoPendingSession
-        } else {
-            val serverUrl = parts[0] as? String
-            val loginUrl = parts[1] as? String
-            val pollEndpoint = parts[2] as? String
-            val token = parts[3] as? String
-            if (serverUrl == null || loginUrl == null || pollEndpoint == null || token == null) {
-                NoPendingSession
-            } else {
-                LoginFlowSession(serverUrl, loginUrl, pollEndpoint, token)
-            }
-        }
-    },
-)
-
 /**
  * Nextcloud sign-in screen: the user enters the server URL, the app starts
- * Login Flow v2 and opens the system browser; the poll endpoint is queried
- * every 2 s until the user grants access (HTTP 404 means still waiting).
+ * Login Flow v2 and opens the system browser. The pending flow is persisted in
+ * [AppPrefs] so it survives a pause, an activity recreation or a process
+ * restart. Polling runs on its own IO scope driven by the lifecycle (an
+ * immediate poll on ON_RESUME, then every 2 s while the screen is in the
+ * foreground; HTTP 404 means still waiting); the "J'ai autorisé — continuer"
+ * button forces an immediate poll.
  */
 @Composable
 fun LoginScreen(
@@ -98,50 +76,116 @@ fun LoginScreen(
 ) {
     val prefs = container.prefs
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val currentOnConnected by rememberUpdatedState(onConnected)
 
     var url by rememberSaveable { mutableStateOf(prefs.nextcloudUrl.orEmpty()) }
     var errorRes by rememberSaveable { mutableStateOf<Int?>(null) }
     var starting by remember { mutableStateOf(false) }
-    var pending by rememberSaveable(stateSaver = LoginFlowSessionSaver) {
-        mutableStateOf(NoPendingSession)
-    }
-    val waiting = pending.token.isNotEmpty()
+    // AppPrefs is the single source of truth: a recreated screen or a
+    // restarted process resumes the waiting flow where it stopped.
+    var pending by remember { mutableStateOf(prefs.pendingLoginFlow) }
 
-    // Polls the Login Flow endpoint while the user signs in in the browser.
-    LaunchedEffect(pending.token) {
-        if (pending.token.isEmpty()) return@LaunchedEffect
-        val session = pending
-        var attempts = 0
-        while (isActive && attempts < MAX_POLL_ATTEMPTS) {
-            delay(POLL_INTERVAL_MS)
-            attempts++
-            try {
-                val credentials = withContext(Dispatchers.IO) {
-                    GlossariumClient.pollLoginFlow(session)
+    // Polling is scheduled on its own IO scope, not on the Compose frame
+    // clock, so a paused composition cannot keep it from running on return.
+    val pollScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    val pollTriggers = remember { Channel<Unit>(Channel.CONFLATED) }
+    DisposableEffect(Unit) {
+        onDispose { pollScope.cancel() }
+    }
+
+    fun handlePollResult(result: LoginFlowPolling.LoopResult) {
+        when (result) {
+            LoginFlowPolling.LoopResult.TimedOut -> {
+                prefs.pendingLoginFlow = null
+                pending = null
+                errorRes = R.string.login_error_timeout
+            }
+
+            is LoginFlowPolling.LoopResult.Decided -> when (val outcome = result.outcome) {
+                is LoginFlowPolling.Outcome.Authorized -> {
+                    // saveLink also clears the persisted pending flow.
+                    prefs.saveLink(
+                        outcome.credentials.serverUrl,
+                        outcome.credentials.loginName,
+                        outcome.credentials.appPassword,
+                    )
+                    pending = null
+                    errorRes = null
+                    currentOnConnected()
                 }
-                prefs.saveLink(credentials.serverUrl, credentials.loginName, credentials.appPassword)
-                pending = NoPendingSession
-                onConnected()
-                return@LaunchedEffect
-            } catch (c: CancellationException) {
-                throw c
-            } catch (_: LoginFlowPendingException) {
-                // Still waiting for the user in the browser (HTTP 404).
-            } catch (_: Throwable) {
-                pending = NoPendingSession
-                errorRes = R.string.login_error_failed
-                return@LaunchedEffect
+
+                LoginFlowPolling.Outcome.Failed -> {
+                    prefs.pendingLoginFlow = null
+                    pending = null
+                    errorRes = R.string.login_error_failed
+                }
+
+                LoginFlowPolling.Outcome.Pending -> Unit
             }
         }
-        if (isActive) {
-            pending = NoPendingSession
-            errorRes = R.string.login_error_timeout
+    }
+
+    DisposableEffect(lifecycleOwner, pending) {
+        val flow = pending
+        if (flow == null) {
+            onDispose { }
+        } else {
+            var job: Job? = null
+
+            fun startPolling() {
+                if (job != null) {
+                    // Already polling (e.g. resumed without a pause): poll now.
+                    pollTriggers.trySend(Unit)
+                    return
+                }
+                // Drop stale triggers so this loop starts with one immediate poll.
+                while (pollTriggers.tryReceive().isSuccess) {
+                    // Drain.
+                }
+                job = pollScope.launch {
+                    val result = LoginFlowPolling.pollUntilDecided(
+                        poll = { GlossariumClient.pollLoginFlow(flow.toSession()) },
+                        triggers = pollTriggers,
+                    )
+                    withContext(Dispatchers.Main) {
+                        handlePollResult(result)
+                    }
+                }
+            }
+
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    // Returning from the browser: poll right away.
+                    Lifecycle.Event.ON_RESUME -> startPolling()
+                    // Browser in the foreground: stop the 2 s loop until we resume.
+                    Lifecycle.Event.ON_PAUSE -> {
+                        job?.cancel()
+                        job = null
+                    }
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                startPolling()
+            }
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                job?.cancel()
+            }
         }
+    }
+
+    fun cancelPending() {
+        prefs.pendingLoginFlow = null
+        pending = null
+        errorRes = null
     }
 
     fun startLogin() {
-        if (starting || waiting) return
+        if (starting || pending != null) return
         val cleanUrl = runCatching { GlossariumClient.normalizeBaseUrl(url) }.getOrNull()
         if (cleanUrl == null) {
             errorRes = R.string.login_url_invalid
@@ -164,14 +208,23 @@ fun LoginScreen(
                     errorRes = R.string.login_browser_error
                     return@launch
                 }
+                val flow = PendingLoginFlow(
+                    serverUrl = session.serverUrl,
+                    pollEndpoint = session.pollEndpoint,
+                    token = session.token,
+                )
+                // Persist before leaving for the browser: the pending flow
+                // survives the pause and any process restart while it is open.
+                prefs.pendingLoginFlow = flow
                 try {
                     context.startActivity(Intent(Intent.ACTION_VIEW, loginUri))
                 } catch (_: Throwable) {
+                    prefs.pendingLoginFlow = null
                     errorRes = R.string.login_browser_error
                     return@launch
                 }
                 url = cleanUrl
-                pending = session
+                pending = flow
             } finally {
                 starting = false
             }
@@ -232,7 +285,8 @@ fun LoginScreen(
                 }
             }
 
-            if (waiting) {
+            val waitingFlow = pending
+            if (waitingFlow != null) {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -250,15 +304,20 @@ fun LoginScreen(
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            text = pending.serverUrl,
+                            text = waitingFlow.serverUrl,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(onClick = {
-                            pending = NoPendingSession
-                            errorRes = null
-                        }) {
+                        Button(
+                            onClick = { pollTriggers.trySend(Unit) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.login_continue))
+                        }
+                        TextButton(onClick = { cancelPending() }) {
                             Text(stringResource(R.string.login_cancel))
                         }
                     }

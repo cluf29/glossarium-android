@@ -1,0 +1,1 @@
+Glossarium 0.1.1 : correction de la connexion Nextcloud — l’autorisation accordée dans le navigateur est maintenant bien prise en compte au retour dans l’application.
