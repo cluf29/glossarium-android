@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Faire tester la v1.0.0 à Lucas (examen, dictée, ludique) ; runner glossarium-vth à enregistrer"
+prochaine_action: "Faire tester la v1.1.0 (verrou d'examen) à Lucas ; runner glossarium-vth à enregistrer"
 maj: 2027-01-01
 session:
 ---
@@ -54,6 +54,11 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   sortie du dépôt public (`10d65b5`, déplacée en `99-sensitive/`),
   identifiants réels retirés des docs (`10d65b5`) ; historique publié encore
   porteur (décision Lucas : réécriture ou non).
+
+- **v1.1.0 (2027-01-01)** : verrou d'examen — message de verrou sur l'Accueil
+  (`gate`), leçons verrouillées dans « Mes leçons », échec = leçon à refaire,
+  révision toujours lançable sous verrou (`d7420c9`, 143 tests JVM,
+  versionCode 4, APK `glossarium-v1.1.0.apk`, release `v1.1.0`).
 
 ## Références
 
