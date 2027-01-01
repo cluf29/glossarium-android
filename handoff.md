@@ -10,7 +10,7 @@
   récap), Écouter (TTS en-GB), Mes leçons, Mes mots, Réglages.
 - **Release** : keystore `~/.config/glossarium/release.keystore` (props
   `glossarium.*` dans `~/.gradle/gradle.properties`, voir
-  `notes/release-keystore.md`) ; APK signé
+  `99-sensitive/release-keystore.md`) ; APK signé
   (`sha256 3f9d2077…1b52`, cert `9d4168ff…e389`) ; tag `v0.1.0` ;
   GitHub `cluf29/glossarium-android` release `v0.1.0` avec l'APK
   `glossarium-v0.1.0.apk`.
@@ -20,7 +20,7 @@
   continuer ». APK `glossarium-v0.1.1.apk` publié (release v0.1.1).
   **Recette réelle Lucas : OK** (connexion + app) le 2027-01-01.
 - **À faire par Lucas (laptop)** : sauvegarde pass du keystore (commandes dans
-  `notes/release-keystore.md`), runner GitHub Actions self-hosted
+  `99-sensitive/release-keystore.md`), runner GitHub Actions self-hosted
   `glossarium-vth`.
 - **À faire** : retours d'usage ; ajouter les unités suivantes du manuel au
   programme glossarium (`99-sensitive/programme-more-8e.json`).
