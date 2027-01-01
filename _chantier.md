@@ -38,6 +38,12 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   release GitHub `cluf29/glossarium-android` + APK
   (`glossarium-v0.1.0.apk`). Reste : recette téléphone (Lucas), sauvegarde
   pass du keystore, runner `glossarium-vth`.
+- **2027-01-01 — bug connexion (v0.1.0) et fix v0.1.1** : sur téléphone, la
+  connexion échoue après l'autorisation — diagnostic logs serveur : l'app ne
+  POSTait jamais `/login/v2/poll` (le polling ne repartait pas au retour du
+  navigateur). Fix (`5960c0b`) : flow persisté, poll immédiat sur ON_RESUME,
+  bouton « J'ai autorisé — continuer ». Relâché en `v0.1.1` (APK signé
+  `glossarium-v0.1.1.apk`, 111 tests JVM).
 
 ## Références
 
