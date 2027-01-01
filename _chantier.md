@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Cadrer la v2 Android (écrans, auth Login Flow v2, offline, notifications) puis créer le squelette Kotlin/Compose"
+prochaine_action: "Étape 1 du cadrage v2 : squelette Kotlin/Compose + CI/release + Login Flow v2"
 maj: 2027-01-01
 session:
 ---
@@ -23,8 +23,12 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
 - Modèles de pipeline Android cluf29 : `~/projets/armarium-mobile/`
   (Kotlin/Compose, Login Flow v2, releases signées, fastlane, Zapstore) et
   `~/projets/cave-a-vin-mobile/`.
-- Identité dev : GitHub `cluf29`, dépôt cible `cluf29/glossarium-android`,
-  licence AGPL-3.0-only.
+- Identité dev : GitHub `cluf29`, dépôt `cluf29/glossarium-android` (créé le
+  2027-01-01, public, AGPL-3.0-only) ; remote local `github` + helper
+  credential configurés.
+- Cadrage v2 : `06-decisions/2027-01-01-cadrage-v2.md` (proposé) — app
+  étudiante uniquement, 100 % Nextcloud, en ligne, Kotlin/Compose, Login
+  Flow v2, 4 étapes.
 
 ## Références
 
