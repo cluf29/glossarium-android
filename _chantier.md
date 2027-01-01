@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Relire l'étape 3 (Mes leçons, Mes mots, réglages), puis étape 4 (recette, v0.1.0 signée)"
+prochaine_action: "Faire tester la v0.1.0 à Lucas (APK release) ; sauvegarde pass du keystore + runner glossarium-vth (laptop)"
 maj: 2027-01-01
 session:
 ---
@@ -32,7 +32,12 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
 - Avancement : **étape 1 livrée** le 2027-01-01 (commit `e90de45`, poussé) —
   socle Gradle/Compose, CI, Login Flow v2, 39 tests JVM, APK debug. **Étape 2
   livrée** (`2ba1df2`) — accueil, quiz QCM/saisie, Écouter, resync ; 82 tests
-  JVM. Étape 3 (Mes leçons, Mes mots, réglages) en cours.
+  JVM. **Étape 3 livrée** (`ee6eaa2`) — Mes leçons, Mes mots, réglages, 100
+  tests JVM. **Étape 4 (v0.1.0) livrée** : keystore créé
+  (`~/.config/glossarium/release.keystore`), APK release signé, tag `v0.1.0`,
+  release GitHub `cluf29/glossarium-android` + APK
+  (`glossarium-v0.1.0.apk`). Reste : recette téléphone (Lucas), sauvegarde
+  pass du keystore, runner `glossarium-vth`.
 
 ## Références
 
