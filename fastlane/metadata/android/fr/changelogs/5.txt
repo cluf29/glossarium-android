@@ -1,0 +1,1 @@
+Glossarium 1.2.0 : rappel quotidien — active-le dans Réglages et choisis l’heure (18:00 par défaut). Chaque jour, une notification « Ta leçon t’attend » t’ouvre l’app. Sécurité renforcée : jeton de connexion chiffré comme le mot de passe, secrets non chiffrés refusés, APK release optimisé.

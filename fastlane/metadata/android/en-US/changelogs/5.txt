@@ -1,0 +1,1 @@
+Glossarium 1.2.0: daily reminder — turn it on in Réglages (Settings) and pick a time (18:00 by default). Each day, a “Ta leçon t’attend” notification opens the app. Stronger security: the connection token is encrypted like the password, unencrypted secrets are refused, and release builds are optimised.

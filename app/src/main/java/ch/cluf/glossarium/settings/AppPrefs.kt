@@ -2,14 +2,18 @@ package ch.cluf.glossarium.settings
 
 import android.content.Context
 import ch.cluf.glossarium.data.net.PendingLoginFlow
+import ch.cluf.glossarium.reminder.ReminderSchedule
+import ch.cluf.glossarium.reminder.ReminderSettings
 
 /**
  * App preferences in SharedPreferences("glossarium_prefs", MODE_PRIVATE):
  * `nextcloud_url`, `nextcloud_login`, `nextcloud_app_password` (encrypted)
- * and `linked`, plus the non-secret state of a Login Flow v2 in progress
- * (`login_flow_server`, `login_flow_poll_endpoint`, `login_flow_token`) while
- * the user authorises in the browser. No lesson, word, progress or session is
- * stored locally. No secret is ever logged or exported.
+ * and `linked`, the state of a Login Flow v2 in progress
+ * (`login_flow_server`, `login_flow_poll_endpoint`, `login_flow_token`
+ * encrypted) while the user authorises in the browser, plus the daily
+ * reminder setting (`reminder_enabled`, `reminder_time` as `HH:mm`). No
+ * lesson, word, progress or session is stored locally. No secret is ever
+ * logged or exported.
  */
 class AppPrefs(context: Context) {
 
@@ -58,7 +62,7 @@ class AppPrefs(context: Context) {
         get() = PendingLoginFlow.fromStored(
             prefs.getString(KEY_LOGIN_FLOW_SERVER, null),
             prefs.getString(KEY_LOGIN_FLOW_ENDPOINT, null),
-            prefs.getString(KEY_LOGIN_FLOW_TOKEN, null),
+            prefs.getString(KEY_LOGIN_FLOW_TOKEN, null)?.let { SecretCipher.decrypt(it) },
         )
         set(value) {
             val editor = prefs.edit()
@@ -69,12 +73,34 @@ class AppPrefs(context: Context) {
             } else {
                 editor.putString(KEY_LOGIN_FLOW_SERVER, value.serverUrl)
                     .putString(KEY_LOGIN_FLOW_ENDPOINT, value.pollEndpoint)
-                    .putString(KEY_LOGIN_FLOW_TOKEN, value.token)
+                    .putString(KEY_LOGIN_FLOW_TOKEN, SecretCipher.encrypt(value.token))
             }
             // Synchronous write: the app goes to the browser right after saving,
             // and the poll must survive a process restart while it is open.
             editor.commit()
         }
+
+    /** Daily local reminder setting (disabled by default, 18:00 by default). */
+    var reminderEnabled: Boolean
+        get() = prefs.getBoolean(KEY_REMINDER_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_REMINDER_ENABLED, value).apply()
+        }
+
+    /** Daily reminder time in minutes since midnight; defaults to 18:00. */
+    var reminderMinuteOfDay: Int
+        get() = reminderSettings.minuteOfDay
+        set(value) {
+            prefs.edit()
+                .putString(KEY_REMINDER_TIME, ReminderSchedule.formatTime(value))
+                .apply()
+        }
+
+    val reminderSettings: ReminderSettings
+        get() = ReminderSettings.fromStored(
+            enabled = reminderEnabled,
+            storedTime = prefs.getString(KEY_REMINDER_TIME, null),
+        )
 
     /**
      * Saves the Login Flow v2 result atomically: URL entered by the user,
@@ -124,5 +150,7 @@ class AppPrefs(context: Context) {
         const val KEY_LOGIN_FLOW_SERVER = "login_flow_server"
         const val KEY_LOGIN_FLOW_ENDPOINT = "login_flow_poll_endpoint"
         const val KEY_LOGIN_FLOW_TOKEN = "login_flow_token"
+        const val KEY_REMINDER_ENABLED = "reminder_enabled"
+        const val KEY_REMINDER_TIME = "reminder_time"
     }
 }

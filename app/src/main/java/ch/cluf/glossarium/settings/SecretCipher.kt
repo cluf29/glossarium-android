@@ -2,18 +2,18 @@ package ch.cluf.glossarium.settings
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
 import java.security.KeyStore
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypts the Nextcloud app password at rest with a non-exportable
- * AES-256-GCM key stored in the Android Keystore. Stored values carry the
- * `enc:v1:` prefix (IV + ciphertext, Base64); legacy plaintext values are
- * still readable and rewritten encrypted on the next save.
+ * Encrypts secrets at rest (Nextcloud app password, pending login flow token)
+ * with a non-exportable AES-256-GCM key stored in the Android Keystore.
+ * Stored values always carry the `enc:v1:` prefix (IV + ciphertext, Base64);
+ * any value without that prefix is refused, never returned as plaintext.
  */
 internal object SecretCipher {
     private const val KEYSTORE = "AndroidKeyStore"
@@ -31,21 +31,37 @@ internal object SecretCipher {
         val packed = ByteArray(iv.size + ciphertext.size)
         System.arraycopy(iv, 0, packed, 0, iv.size)
         System.arraycopy(ciphertext, 0, packed, iv.size, ciphertext.size)
-        return PREFIX + Base64.encodeToString(packed, Base64.NO_WRAP)
+        return wrap(packed)
     }
 
-    /** Returns the decrypted secret, or null when the stored value cannot be decrypted. */
+    /**
+     * Returns the decrypted secret, or null when the stored value lacks the
+     * `enc:v1:` prefix or cannot be decrypted.
+     */
     fun decrypt(stored: String): String? {
-        if (!stored.startsWith(PREFIX)) return stored // legacy plaintext value
+        val packed = unpack(stored) ?: return null
+        if (packed.size <= IV_LENGTH) return null
         return try {
-            val packed = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
-            if (packed.size <= IV_LENGTH) return null
             val iv = packed.copyOfRange(0, IV_LENGTH)
             val ciphertext = packed.copyOfRange(IV_LENGTH, packed.size)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Packs IV + ciphertext bytes into the stored `enc:v1:` envelope. */
+    internal fun wrap(packed: ByteArray): String =
+        PREFIX + Base64.getEncoder().encodeToString(packed)
+
+    /** Unpacks the stored envelope, or null when the value is not `enc:v1:` Base64. */
+    internal fun unpack(stored: String): ByteArray? {
+        if (!stored.startsWith(PREFIX)) return null
+        return try {
+            Base64.getDecoder().decode(stored.removePrefix(PREFIX))
+        } catch (_: IllegalArgumentException) {
             null
         }
     }

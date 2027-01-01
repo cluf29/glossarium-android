@@ -5,6 +5,23 @@ All notable user-visible changes to Glossarium are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.2.0 — 2027-01-01
+
+### Added
+
+- **Daily reminder** — optional local notification every day at the time you
+  choose (18:00 by default), set in Réglages: “Ta leçon t’attend” opens the app
+  when tapped. The reminder is restored after restarting the phone and turned
+  off when disabled.
+
+### Security
+
+- **Hardened storage** — the temporary connection token is now encrypted on
+  the phone like the app password, and stored secrets that lack the encrypted
+  format are refused. Release builds are now optimised (smaller APK).
+
+**Full Changelog**: https://github.com/cluf29/glossarium-android/compare/v1.1.0...v1.2.0
+
 ## 1.1.0 — 2027-01-01
 
 ### Added

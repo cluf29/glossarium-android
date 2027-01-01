@@ -1,11 +1,18 @@
 package ch.cluf.glossarium.ui.screens
 
+import android.Manifest
+import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,21 +27,27 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.BuildConfig
 import ch.cluf.glossarium.R
+import ch.cluf.glossarium.reminder.ReminderSchedule
+import ch.cluf.glossarium.reminder.ReminderScheduler
 import ch.cluf.glossarium.settings.ConnectionState
 
 private const val REPO_URL = "https://github.com/cluf29/glossarium-android"
@@ -55,6 +68,26 @@ fun SettingsScreen(
     val context = LocalContext.current
     val connected = container.prefs.connectionState as? ConnectionState.Connected
     var confirmLogout by remember { mutableStateOf(false) }
+    var reminderEnabled by remember { mutableStateOf(container.prefs.reminderEnabled) }
+    var reminderMinute by remember { mutableIntStateOf(container.prefs.reminderMinuteOfDay) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
+
+    val setReminderEnabled: (Boolean) -> Unit = { enabled ->
+        container.prefs.reminderEnabled = enabled
+        reminderEnabled = enabled
+        if (!enabled) reminderPermissionDenied = false
+        ReminderScheduler.sync(context)
+    }
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            reminderPermissionDenied = false
+            setReminderEnabled(true)
+        } else {
+            reminderPermissionDenied = true
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -109,6 +142,90 @@ fun SettingsScreen(
                             .heightIn(min = 52.dp),
                     ) {
                         Text(stringResource(R.string.logout_action))
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_reminder_section),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.reminder_enable_label),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.reminder_enable_description),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = reminderEnabled,
+                            onCheckedChange = { checked ->
+                                if (!checked) {
+                                    setReminderEnabled(false)
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    reminderPermissionDenied = false
+                                    setReminderEnabled(true)
+                                }
+                            },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.reminder_time_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute ->
+                                        val minutes = hour * 60 + minute
+                                        container.prefs.reminderMinuteOfDay = minutes
+                                        reminderMinute = minutes
+                                        ReminderScheduler.sync(context)
+                                    },
+                                    reminderMinute / 60,
+                                    reminderMinute % 60,
+                                    true,
+                                ).show()
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(ReminderSchedule.formatTime(reminderMinute))
+                        }
+                    }
+                    if (reminderPermissionDenied) {
+                        Text(
+                            text = stringResource(R.string.reminder_permission_denied),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
