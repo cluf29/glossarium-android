@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Étape 1 du cadrage v2 : squelette Kotlin/Compose + CI/release + Login Flow v2"
+prochaine_action: "Relire l'étape 2 (Accueil + Quiz + Écouter) livrée, puis lancer l'étape 3 (Mes leçons, Mes mots, réglages)"
 maj: 2027-01-01
 session:
 ---
@@ -29,6 +29,9 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
 - Cadrage v2 : `06-decisions/2027-01-01-cadrage-v2.md` (proposé) — app
   étudiante uniquement, 100 % Nextcloud, en ligne, Kotlin/Compose, Login
   Flow v2, 4 étapes.
+- Avancement : **étape 1 livrée** le 2027-01-01 (commit `e90de45`, poussé) —
+  socle Gradle/Compose, CI, Login Flow v2, 39 tests JVM, APK debug. Étape 2
+  (Accueil + Quiz + Écouter + réseau) en cours.
 
 ## Références
 
