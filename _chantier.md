@@ -49,6 +49,11 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   dictée (TTS), examen de leçon, ludique (XP, niveau, série, Coco, badges),
   versionCode 3 ; 134 tests JVM ; APK signé `glossarium-v1.0.0.apk` publié
   (release `v1.0.0` de `cluf29/glossarium-android`).
+- **Audit sécurité 2027-01** (rapport :
+  `~/projets/glossarium/notes/audit-securite-2027-01.md`) : note keystore
+  sortie du dépôt public (`10d65b5`, déplacée en `99-sensitive/`),
+  identifiants réels retirés des docs (`10d65b5`) ; historique publié encore
+  porteur (décision Lucas : réécriture ou non).
 
 ## Références
 
