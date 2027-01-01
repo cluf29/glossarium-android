@@ -10,7 +10,11 @@ import java.util.Locale
 
 /** Readable state of a lesson's exam, derived from `/progress.lessons[].exam`. */
 enum class ExamUiState {
+    /** Words of the lesson not all discovered yet ("Découvre tous les mots d'abord"). */
     LOCKED,
+
+    /** An earlier lesson of the same language pair is not validated yet (server 1.1.0). */
+    PATH_LOCKED,
     OPEN,
     BLOCKED,
     VALIDATED,
@@ -18,12 +22,14 @@ enum class ExamUiState {
 }
 
 /**
- * Same precedence as the web v1.0 MyLessonsView: locked, open attempt, blocked
- * until tomorrow after today's failure, validated, ready. Null exam (server
- * 0.1.x) yields null so the UI hides the exam line entirely.
+ * Same precedence as the web MyLessonsView: path lock (previous lesson exam),
+ * words not all seen, open attempt, blocked until tomorrow after today's
+ * failure, validated, ready. Null exam (server 0.1.x) yields null so the UI
+ * hides the exam line entirely.
  */
 fun examUiState(exam: LessonExam?): ExamUiState? {
     if (exam == null) return null
+    if (exam.locked) return ExamUiState.PATH_LOCKED
     if (!exam.unlocked) return ExamUiState.LOCKED
     if (exam.open) return ExamUiState.OPEN
     if (!exam.canRetry) return ExamUiState.BLOCKED

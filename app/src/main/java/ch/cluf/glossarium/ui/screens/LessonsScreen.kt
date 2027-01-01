@@ -490,6 +490,12 @@ private fun ExamRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            ExamUiState.PATH_LOCKED -> Text(
+                text = stringResource(R.string.lessons_exam_locked_previous),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             null -> Unit
         }
     }

@@ -9,8 +9,8 @@ import org.json.JSONObject
  * the UI never shows a half-parsed response.
  *
  * Fields added in server 1.0.0 (exam, gamification, dictation, examReady,
- * summary.exam/xpGained) are optional so responses from server 0.1.x still
- * parse exactly as before.
+ * summary.exam/xpGained) and 1.1.0 (home.gate, exam.locked) are optional so
+ * responses from older servers still parse exactly as before.
  */
 object ApiParsers {
 
@@ -25,6 +25,7 @@ object ApiParsers {
             upToDate = json.reqBool("upToDate"),
             examReady = json.optionalObject("examReady")?.let(::parseExamReady),
             gamification = json.optionalObject("gamification")?.let(::parseGamification),
+            gate = json.optionalObject("gate")?.let(::parseHomeGate),
         )
     }
 
@@ -127,12 +128,21 @@ object ApiParsers {
         retryFrom = json.nullableString("retryFrom"),
         required = json.optionalInt("required") ?: 0,
         passPercent = json.optionalInt("passPercent") ?: 0,
+        locked = json.optionalBool("locked") ?: false,
     )
 
     private fun parseExamReady(json: JSONObject): ExamReady = ExamReady(
         lessonId = json.reqInt("lessonId"),
         title = json.reqString("title"),
         open = json.optionalBool("open") ?: false,
+    )
+
+    private fun parseHomeGate(json: JSONObject): HomeGate = HomeGate(
+        lessonId = json.reqInt("lessonId"),
+        title = json.reqString("title"),
+        open = json.optionalBool("open") ?: false,
+        canRetry = json.optionalBool("canRetry") ?: false,
+        retryFrom = json.nullableString("retryFrom"),
     )
 
     private fun parseGamification(json: JSONObject): Gamification = Gamification(

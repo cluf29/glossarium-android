@@ -1013,7 +1013,7 @@ private fun ExamResultPanel(
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(R.string.exam_retry_tomorrow_hint),
+                        text = stringResource(R.string.exam_failed_reset_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                     )

@@ -19,7 +19,8 @@ fun boxCounts(byBox: Map<Int, Int>): List<BoxCount> =
 
 /**
  * The lesson being worked on: the first accessible lesson (server order) that
- * still has unseen words, same rule as the web v1 and `/home.currentLesson`.
+ * still has unseen words and is not locked behind a previous exam, same rule
+ * as `/home.currentLesson`.
  */
 fun currentLessonId(lessons: List<LessonProgress>): Int? =
-    lessons.firstOrNull { it.seen < it.total }?.lessonId
+    lessons.firstOrNull { it.seen < it.total && it.exam?.locked != true }?.lessonId

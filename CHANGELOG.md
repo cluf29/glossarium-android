@@ -5,6 +5,30 @@ All notable user-visible changes to Glossarium are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 — 2027-01-01
+
+### Added
+
+- **Exam lock** — lessons now follow a path: once every word of a lesson has
+  been seen, its exam must be passed before the next lesson's new words
+  unlock. Home shows the exam to take (“Réussis l’examen de … pour débloquer
+  la leçon suivante”) and resumes are still counted, and Mes leçons marks
+  locked lessons “Réussis d’abord l’examen de la leçon précédente”.
+- **Retry tomorrow** — when a lesson's exam cannot be retaken until the next
+  day, Home shows “Examen à retenter demain” with the retry date and no
+  action button.
+
+### Changed
+
+- **Failed exam** — a failed exam resets the lesson: the result screen now
+  tells the student to redo the lesson's words in the daily session before
+  retaking the exam, instead of “retry tomorrow”.
+
+### Compatibility
+
+- New server fields (`gate`, `locked`) are optional: everything still works
+  against a 1.0.x server.
+
 ## 1.0.0 — 2027-01-01
 
 ### Added

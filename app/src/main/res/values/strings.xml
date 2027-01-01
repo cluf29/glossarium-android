@@ -27,6 +27,8 @@
     <string name="home_start">Commencer</string>
     <string name="home_continue">Continuer</string>
     <string name="home_up_to_date">Tout est à jour. À demain !</string>
+    <string name="home_exam_gate_hint">Réussis l’examen de “%1$s” pour débloquer la leçon suivante</string>
+    <string name="home_exam_gate_retry_tomorrow">Examen à retenter demain</string>
     <string name="home_totals">%1$d mots vus sur %2$d · %3$d maîtrisés</string>
     <string name="home_lists_title">Mes listes</string>
     <string name="home_lessons">Mes leçons</string>
@@ -195,9 +197,9 @@
         <item>Validé ! Coco est impressionné.</item>
     </string-array>
     <string-array name="mascot_exam_failed">
-        <item>Pas grave, tu vas y arriver demain !</item>
-        <item>Un examen, ça se prépare : réessaie demain.</item>
-        <item>Coco croit en toi : on retente demain !</item>
+        <item>Pas grave, on refait la leçon ensemble !</item>
+        <item>Un examen, ça se prépare : refais les mots de la leçon.</item>
+        <item>Coco croit en toi : refais la leçon, puis retente !</item>
     </string-array>
 
     <!-- Examen de leçon -->
@@ -220,7 +222,7 @@
     <string name="exam_validated_badge">Leçon validée 🏅</string>
     <string name="exam_again_passed">Encore réussi !</string>
     <string name="exam_required_failed">Il te faut %1$d/%2$d, tu as %3$d/%4$d.</string>
-    <string name="exam_retry_tomorrow_hint">Ces mots reviennent demain dans ta session. Réessaie l’examen demain.</string>
+    <string name="exam_failed_reset_hint">La leçon est remise à zéro : refais ses mots dans ta session, puis repasse l’examen.</string>
     <string name="exam_quit_title">Quitter l’examen ?</string>
     <string name="exam_quit_body">Ta tentative est gardée : tu pourras reprendre l’examen plus tard.</string>
     <string name="exam_quit_cancel">Continuer l’examen</string>
@@ -231,4 +233,5 @@
     <string name="lessons_exam_validated_badge">Validée 🏅</string>
     <string name="lessons_exam_best">Meilleur score : %1$d %%</string>
     <string name="lessons_exam_retry_from">Disponible le %1$s</string>
+    <string name="lessons_exam_locked_previous">Réussis d’abord l’examen de la leçon précédente</string>
 </resources>

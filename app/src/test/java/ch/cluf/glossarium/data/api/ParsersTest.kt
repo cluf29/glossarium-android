@@ -696,6 +696,91 @@ class ParsersTest {
     }
 
     @Test
+    fun `parseHome reads the exam gate when the exam can be taken`() {
+        val body = """
+            {
+              "dueToday": 2,
+              "newAvailable": 0,
+              "currentLesson": null,
+              "totals": {
+                "lessons": 2, "words": 8, "seen": 8, "dueToday": 2, "mastered": 1,
+                "byBox": {"1": 0, "2": 1, "3": 0, "4": 0, "5": 1}
+              },
+              "openSession": null,
+              "upToDate": false,
+              "examReady": {"lessonId": 3, "title": "Unit 2 — Animals", "open": true},
+              "gate": {
+                "lessonId": 3,
+                "title": "Unit 2 — Animals",
+                "open": true,
+                "canRetry": true,
+                "retryFrom": null
+              }
+            }
+        """.trimIndent()
+        val home = ApiParsers.parseHome(body)
+        val gate = home.gate!!
+        assertEquals(3, gate.lessonId)
+        assertEquals("Unit 2 — Animals", gate.title)
+        assertTrue(gate.open)
+        assertTrue(gate.canRetry)
+        assertNull(gate.retryFrom)
+    }
+
+    @Test
+    fun `parseHome reads a blocked exam gate with its retry date`() {
+        val body = """
+            {
+              "dueToday": 0,
+              "newAvailable": 0,
+              "currentLesson": null,
+              "totals": {
+                "lessons": 2, "words": 8, "seen": 8, "dueToday": 0, "mastered": 4,
+                "byBox": {"1": 0, "2": 0, "3": 2, "4": 2, "5": 4}
+              },
+              "openSession": null,
+              "upToDate": true,
+              "examReady": null,
+              "gate": {
+                "lessonId": 4,
+                "title": "Colours",
+                "open": false,
+                "canRetry": false,
+                "retryFrom": "2027-01-02"
+              }
+            }
+        """.trimIndent()
+        val gate = ApiParsers.parseHome(body).gate!!
+        assertEquals(4, gate.lessonId)
+        assertEquals("Colours", gate.title)
+        assertFalse(gate.open)
+        assertFalse(gate.canRetry)
+        assertEquals("2027-01-02", gate.retryFrom)
+    }
+
+    @Test
+    fun `parseHome tolerates a null or absent gate`() {
+        val base = """
+            {
+              "dueToday": 0,
+              "newAvailable": 0,
+              "currentLesson": null,
+              "totals": {
+                "lessons": 1, "words": 3, "seen": 3, "dueToday": 0, "mastered": 0,
+                "byBox": {"1": 3, "2": 0, "3": 0, "4": 0, "5": 0}
+              },
+              "openSession": null,
+              "upToDate": true
+            }
+        """.trimIndent()
+        assertNull(ApiParsers.parseHome(base).gate)
+        val withNullGate = base.dropLast(1) + """, "gate": null}"""
+        assertNull(ApiParsers.parseHome(withNullGate).gate)
+        val malformedGate = base.dropLast(1) + """, "gate": "nope"}"""
+        assertMalformed { ApiParsers.parseHome(malformedGate) }
+    }
+
+    @Test
     fun `parseHome tolerates a null or absent examReady and gamification`() {
         val body = """
             {
@@ -751,6 +836,7 @@ class ParsersTest {
                   "byBox": {"1": 1, "2": 0, "3": 0, "4": 0, "5": 0},
                   "exam": {
                     "unlocked": false,
+                    "locked": true,
                     "open": false,
                     "validated": false,
                     "validatedAt": null,
@@ -779,6 +865,7 @@ class ParsersTest {
         val progress = ApiParsers.parseProgress(body)
         val exam = progress.lessons[0].exam!!
         assertTrue(exam.unlocked)
+        assertFalse(exam.locked)
         assertFalse(exam.open)
         assertTrue(exam.validated)
         assertEquals("2027-01-08T17:12:00+00:00", exam.validatedAt)
@@ -793,11 +880,41 @@ class ParsersTest {
 
         val locked = progress.lessons[1].exam!!
         assertFalse(locked.unlocked)
+        assertTrue(locked.locked)
         assertFalse(locked.canRetry)
+        assertNull(locked.retryFrom)
         assertNull(locked.validatedAt)
         assertNull(locked.bestPercent)
 
         assertNull(progress.lessons[2].exam)
+    }
+
+    @Test
+    fun `parseProgress tolerates a missing locked field on old servers`() {
+        val body = """
+            {
+              "lessons": [
+                {
+                  "lessonId": 3, "title": "Animals", "role": "shared",
+                  "total": 2, "seen": 2, "dueToday": 0, "mastered": 0,
+                  "byBox": {"1": 2, "2": 0, "3": 0, "4": 0, "5": 0},
+                  "exam": {
+                    "unlocked": true, "open": false, "validated": false,
+                    "validatedAt": null, "attempts": 0, "lastPercent": null,
+                    "lastAttemptAt": null, "bestPercent": null,
+                    "canRetry": true, "retryFrom": null, "required": 2, "passPercent": 80
+                  }
+                }
+              ],
+              "totals": {
+                "total": 2, "seen": 2, "dueToday": 0, "mastered": 0,
+                "byBox": {"1": 2, "2": 0, "3": 0, "4": 0, "5": 0}
+              }
+            }
+        """.trimIndent()
+        val exam = ApiParsers.parseProgress(body).lessons[0].exam!!
+        assertFalse(exam.locked)
+        assertTrue(exam.unlocked)
     }
 
     @Test

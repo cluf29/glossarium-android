@@ -149,6 +149,18 @@ data class ExamReady(
     val open: Boolean,
 )
 
+/**
+ * Exam gate of `/home.gate` (server 1.1.0): the lesson waiting for its exam,
+ * which locks the next lesson of the same language pair until it is passed.
+ */
+data class HomeGate(
+    val lessonId: Int,
+    val title: String,
+    val open: Boolean,
+    val canRetry: Boolean,
+    val retryFrom: String?,
+)
+
 data class HomeSummary(
     val dueToday: Int,
     val newAvailable: Int,
@@ -158,6 +170,7 @@ data class HomeSummary(
     val upToDate: Boolean,
     val examReady: ExamReady? = null,
     val gamification: Gamification? = null,
+    val gate: HomeGate? = null,
 )
 
 data class ProgressTotals(
@@ -182,6 +195,8 @@ data class LessonExam(
     val retryFrom: String?,
     val required: Int,
     val passPercent: Int,
+    /** True while an earlier lesson of the same language pair is not validated (server 1.1.0). */
+    val locked: Boolean = false,
 )
 
 data class LessonProgress(

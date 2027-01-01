@@ -1,5 +1,6 @@
 package ch.cluf.glossarium.core
 
+import ch.cluf.glossarium.data.api.LessonExam
 import ch.cluf.glossarium.data.api.LessonProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -7,7 +8,12 @@ import org.junit.Test
 
 class ProgressFormatTest {
 
-    private fun lessonProgress(id: Int, seen: Int, total: Int): LessonProgress = LessonProgress(
+    private fun lessonProgress(
+        id: Int,
+        seen: Int,
+        total: Int,
+        locked: Boolean = false,
+    ): LessonProgress = LessonProgress(
         lessonId = id,
         title = "Lesson $id",
         role = "shared",
@@ -16,6 +22,25 @@ class ProgressFormatTest {
         dueToday = 0,
         mastered = 0,
         byBox = mapOf(1 to 0, 2 to 0, 3 to 0, 4 to 0, 5 to 0),
+        exam = if (locked) {
+            LessonExam(
+                unlocked = false,
+                open = false,
+                validated = false,
+                validatedAt = null,
+                attempts = 0,
+                lastPercent = null,
+                lastAttemptAt = null,
+                bestPercent = null,
+                canRetry = false,
+                retryFrom = null,
+                required = 4,
+                passPercent = 80,
+                locked = true,
+            )
+        } else {
+            null
+        },
     )
 
     @Test
@@ -50,6 +75,28 @@ class ProgressFormatTest {
             currentLessonId(
                 listOf(
                     lessonProgress(id = 4, seen = 0, total = 4),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `current lesson skips lessons locked behind a previous exam`() {
+        assertEquals(
+            3,
+            currentLessonId(
+                listOf(
+                    lessonProgress(id = 1, seen = 5, total = 5),
+                    lessonProgress(id = 2, seen = 0, total = 4, locked = true),
+                    lessonProgress(id = 3, seen = 0, total = 3),
+                ),
+            ),
+        )
+        assertNull(
+            currentLessonId(
+                listOf(
+                    lessonProgress(id = 1, seen = 5, total = 5),
+                    lessonProgress(id = 2, seen = 0, total = 4, locked = true),
                 ),
             ),
         )

@@ -1,0 +1,1 @@
+Glossarium 1.1.0: exam lock — pass a lesson’s exam to unlock the next lesson. Home shows the exam to take or “retry tomorrow” with the date; Mes leçons marks locked lessons. Failed exam: the lesson is reset, redo its words then retake the exam.

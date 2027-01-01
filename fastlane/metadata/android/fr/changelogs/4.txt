@@ -1,0 +1,1 @@
+Glossarium 1.1.0 : verrou d’examen — réussis l’examen d’une leçon pour débloquer la leçon suivante. L’Accueil indique l’examen à passer ou « Examen à retenter demain » avec la date ; Mes leçons marque les leçons verrouillées. Examen raté : la leçon est remise à zéro, refais ses mots puis repasse l’examen.

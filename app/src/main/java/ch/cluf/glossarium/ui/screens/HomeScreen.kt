@@ -41,8 +41,11 @@ import androidx.compose.ui.unit.dp
 import ch.cluf.glossarium.AppContainer
 import ch.cluf.glossarium.R
 import ch.cluf.glossarium.core.MascotMood
+import ch.cluf.glossarium.core.canStartDailySession
+import ch.cluf.glossarium.core.formatExamDate
 import ch.cluf.glossarium.core.pickIndex
 import ch.cluf.glossarium.data.api.ApiFailure
+import ch.cluf.glossarium.data.api.HomeGate
 import ch.cluf.glossarium.data.api.HomeSummary
 import ch.cluf.glossarium.ui.components.GamificationCard
 import ch.cluf.glossarium.ui.components.MascotBubble
@@ -208,6 +211,7 @@ private fun HomeContent(
                 )
 
                 val showWork = home.openSession != null || !home.upToDate
+                val gate = home.gate
                 if (showWork) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -269,21 +273,33 @@ private fun HomeContent(
                         )
                     }
 
-                    Button(
-                        onClick = onStartQuiz,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (home.openSession != null) R.string.home_continue else R.string.home_start,
-                            ),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
+                    if (
+                        canStartDailySession(
+                            hasExamGate = gate != null,
+                            hasOpenSession = home.openSession != null,
+                            dueToday = home.dueToday,
                         )
+                    ) {
+                        Button(
+                            onClick = onStartQuiz,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (home.openSession != null) R.string.home_continue else R.string.home_start,
+                                ),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     }
-                } else {
+                }
+
+                if (gate != null) {
+                    ExamGateNotice(gate)
+                } else if (!showWork) {
                     Text(
                         text = stringResource(R.string.home_up_to_date),
                         style = MaterialTheme.typography.titleMedium,
@@ -369,6 +385,38 @@ private fun HomeContent(
                 text = stringResource(R.string.home_words),
                 style = MaterialTheme.typography.titleMedium,
             )
+        }
+    }
+}
+
+/**
+ * Exam gate message shown in the "Aujourd'hui" card: the exam card is the
+ * action while the exam can be taken, otherwise the retry date is shown with
+ * no action.
+ */
+@Composable
+private fun ExamGateNotice(gate: HomeGate) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (gate.canRetry) {
+            Text(
+                text = stringResource(R.string.home_exam_gate_hint, gate.title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.home_exam_gate_retry_tomorrow),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            val retryDate = formatExamDate(gate.retryFrom)
+            if (retryDate.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.lessons_exam_retry_from, retryDate),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

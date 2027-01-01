@@ -33,6 +33,7 @@ class GamificationFormatTest {
 
     private fun lessonExam(
         unlocked: Boolean = true,
+        locked: Boolean = false,
         open: Boolean = false,
         validated: Boolean = false,
         canRetry: Boolean = true,
@@ -49,6 +50,7 @@ class GamificationFormatTest {
         retryFrom = null,
         required = 8,
         passPercent = 80,
+        locked = locked,
     )
 
     @Test
@@ -146,6 +148,24 @@ class GamificationFormatTest {
         )
         assertEquals(ExamUiState.VALIDATED, examUiState(lessonExam(validated = true)))
         assertEquals(ExamUiState.READY, examUiState(lessonExam()))
+    }
+
+    @Test
+    fun `path locked exam state takes precedence and is distinct from undiscovered words`() {
+        assertEquals(ExamUiState.LOCKED, examUiState(lessonExam(unlocked = false)))
+        assertEquals(
+            ExamUiState.PATH_LOCKED,
+            examUiState(lessonExam(unlocked = true, locked = true)),
+        )
+        // The previous-lesson lock wins over any other derived state.
+        assertEquals(
+            ExamUiState.PATH_LOCKED,
+            examUiState(lessonExam(unlocked = false, locked = true)),
+        )
+        assertEquals(
+            ExamUiState.PATH_LOCKED,
+            examUiState(lessonExam(locked = true, open = true, validated = true)),
+        )
     }
 
     @Test
