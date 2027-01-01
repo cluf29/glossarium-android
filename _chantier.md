@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Reste côté laptop : sauvegarde pass du keystore + runner glossarium-vth ; recueillir les retours d'usage"
+prochaine_action: "Faire tester la v1.0.0 à Lucas (examen, dictée, ludique) ; runner glossarium-vth à enregistrer"
 maj: 2027-01-01
 session:
 ---
@@ -45,6 +45,10 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   bouton « J'ai autorisé — continuer ». Relâché en `v0.1.1` (APK signé
   `glossarium-v0.1.1.apk`, 111 tests JVM). **Recette réelle Lucas : OK** —
   connexion Login Flow et app validées sur téléphone le 2027-01-01.
+- **v1.0.0 (2027-01-01)** : étape 4 du cadrage v1.0 livrée (`b0c950f`) —
+  dictée (TTS), examen de leçon, ludique (XP, niveau, série, Coco, badges),
+  versionCode 3 ; 134 tests JVM ; APK signé `glossarium-v1.0.0.apk` publié
+  (release `v1.0.0` de `cluf29/glossarium-android`).
 
 ## Références
 
