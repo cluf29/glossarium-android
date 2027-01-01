@@ -1,6 +1,6 @@
 ---
 statut: actif
-prochaine_action: "Relire l'étape 2 (Accueil + Quiz + Écouter) livrée, puis lancer l'étape 3 (Mes leçons, Mes mots, réglages)"
+prochaine_action: "Relire l'étape 3 (Mes leçons, Mes mots, réglages), puis étape 4 (recette, v0.1.0 signée)"
 maj: 2027-01-01
 session:
 ---
@@ -30,8 +30,9 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   étudiante uniquement, 100 % Nextcloud, en ligne, Kotlin/Compose, Login
   Flow v2, 4 étapes.
 - Avancement : **étape 1 livrée** le 2027-01-01 (commit `e90de45`, poussé) —
-  socle Gradle/Compose, CI, Login Flow v2, 39 tests JVM, APK debug. Étape 2
-  (Accueil + Quiz + Écouter + réseau) en cours.
+  socle Gradle/Compose, CI, Login Flow v2, 39 tests JVM, APK debug. **Étape 2
+  livrée** (`2ba1df2`) — accueil, quiz QCM/saisie, Écouter, resync ; 82 tests
+  JVM. Étape 3 (Mes leçons, Mes mots, réglages) en cours.
 
 ## Références
 
