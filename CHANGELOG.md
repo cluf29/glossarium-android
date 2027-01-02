@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-02
+
+### Changed
+
+- **Exams without listening** — during an exam, the English word is no longer
+  read aloud or offered with Écouter before you answer: you rely on the French
+  translation and what you have learned. After your answer, the feedback still
+  shows the right answer and lets you listen to the word, so a mistake comes
+  with its pronunciation hint. Daily sessions are unchanged: Écouter and the
+  automatic dictation read stay available.
+
+**Full Changelog**: https://github.com/cluf29/glossarium-android/compare/v1.2.0...v1.3.0
+
 ## [1.2.0] - 2027-01-01
 
 ### Added

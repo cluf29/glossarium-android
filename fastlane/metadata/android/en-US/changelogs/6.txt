@@ -1,0 +1,1 @@
+Glossarium 1.3.0: in exams, the word is no longer read aloud or offered with Écouter before you answer — rely on the French translation. After answering, feedback still lets you listen to the word and shows the right answer after a mistake. Daily sessions are unchanged: Écouter and the automatic dictation read remain available.

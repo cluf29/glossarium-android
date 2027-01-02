@@ -1,0 +1,1 @@
+Glossarium 1.3.0 : en examen, le mot n’est plus lu ni proposé avec Écouter avant de répondre — tu t’appuies sur la traduction française. Après ta réponse, le feedback garde Écouter et affiche la bonne réponse en cas d’erreur. Les sessions quotidiennes ne changent pas : Écouter et la dictée lue automatiquement restent disponibles.

@@ -59,7 +59,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ch.cluf.glossarium.R
 import ch.cluf.glossarium.core.MascotMood
+import ch.cluf.glossarium.core.QuestionInstruction
 import ch.cluf.glossarium.core.pickIndex
+import ch.cluf.glossarium.core.questionHints
 import ch.cluf.glossarium.core.streakText
 import ch.cluf.glossarium.data.api.AnswerInput
 import ch.cluf.glossarium.data.api.ApiFailure
@@ -345,8 +347,8 @@ private fun ActiveQuiz(
 ) {
     val question = state.questionOrNull() ?: return
     val isRetry = state.isRetryQuestion()
-    val isDictation = question.exercise == ExerciseKind.DICTATION
     val spoken = question.spokenText?.takeIf { it.isNotBlank() }
+    val hints = questionHints(question, isExam = isExam, speakerAvailable = speaker.available)
 
     Column(
         modifier = Modifier
@@ -399,10 +401,10 @@ private fun ActiveQuiz(
 
         Text(
             text = stringResource(
-                when {
-                    question.exercise == ExerciseKind.QCM -> R.string.quiz_instruction_qcm
-                    isDictation && speaker.available -> R.string.quiz_instruction_dictation
-                    else -> R.string.quiz_instruction_typing
+                when (hints.instruction) {
+                    QuestionInstruction.QCM -> R.string.quiz_instruction_qcm
+                    QuestionInstruction.DICTATION -> R.string.quiz_instruction_dictation
+                    QuestionInstruction.TYPING -> R.string.quiz_instruction_typing
                 },
             ),
             style = MaterialTheme.typography.bodyLarge,
@@ -419,30 +421,31 @@ private fun ActiveQuiz(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            if (question.direction == QuestionDirection.EN_FR && speaker.available) {
+            if (hints.showPromptListen) {
                 ListenButton(speaker = speaker, text = question.prompt)
             }
         }
 
         // Dictation: read the English word once when the question appears, then
-        // let the child replay it with the big Listen button. `spokenText` is
-        // only ever passed to TTS, never rendered.
-        if (isDictation && spoken != null) {
+        // let the child replay it with the big Listen button. Exam questions
+        // stay silent until the feedback, where listening is the hint after a
+        // mistake. `spokenText` is only ever passed to TTS, never rendered.
+        if (hints.autoSpeakDictation && spoken != null) {
             LaunchedEffect(question.wordId, question.index, speaker.available) {
-                if (speaker.available) speaker.speak(spoken)
+                speaker.speak(spoken)
             }
-            if (speaker.available) {
-                OutlinedButton(
-                    onClick = { speaker.speak(spoken) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.quiz_listen),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+        }
+        if (hints.showDictationListen && spoken != null) {
+            OutlinedButton(
+                onClick = { speaker.speak(spoken) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.quiz_listen),
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
 
