@@ -24,6 +24,8 @@ espacée (sessions de quiz, progression, leçons partagées). AGPL-3.0-only.
   Zapstore** avec `zsp publish` (`zapstore.yaml` à la racine, `zsp check` pour
   confirmer le `versionCode` publié) — l'indexer public ne reprend pas les
   releases de façon fiable, ne pas l'attendre (même règle que Vinarium).
-  L'app n'est pas encore revendiquée sur Zapstore (`zsp check` → `listed:
-  false`) : le claim C1 est une étape unique de Lucas.
+  Claim C1 fait le 2027-01-02 (identité cluf29, preuve valable jusqu'au
+  2029-01-01 ; `zsp check` → `listed: true`, `published_version_code: 5`) :
+  publier avec `SIGN_WITH="$(cat ~/.config/glossarium/nostr.nsec)" zsp
+  publish --skip-preview` puis `zsp check`.
 - Le programme (leçons) est construit par l'agent, pas par l'utilisateur.

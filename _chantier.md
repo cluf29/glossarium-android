@@ -70,6 +70,13 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   (`login_flow_token` chiffré, `SecretCipher` strict, R8 `isMinifyEnabled`,
   actions CI épinglées par SHA), versionCode 5. **Release publiée par la CI**
   (`Signed release` sur `glossarium-vth`) — APK 1,9 Mo (R8), 160 tests JVM.
+- **Zapstore (2027-01-02)** : claim C1 signé via le wizard `zsp` (identité
+  cluf29, `~/.config/glossarium/nostr.nsec`, 0600) ; `zsp check` →
+  `listed: true`, `proof` cluf29 valide jusqu'au 2029-01-01,
+  `published_version_code: 5` (v1.2.0). Fiche :
+  https://zapstore.dev/apps/ch.cluf.glossarium. Les prochaines releases se
+  publient avec `SIGN_WITH="$(cat ~/.config/glossarium/nostr.nsec)" zsp
+  publish --skip-preview` puis `zsp check`.
 
 ## Références
 

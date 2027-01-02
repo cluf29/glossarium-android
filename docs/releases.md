@@ -83,8 +83,8 @@ would be published:
    `zsp check` and confirm that the published `versionCode` is the new one.
    The public indexer follows the repository, but at an undocumented pace and
    not reliably: do not wait for it, publish every release by hand.
-   The app is not claimed yet (`zsp check` → `listed: false`); the one-time
-   claim (C1) is a maintainer step.
+   The app is claimed (`ch.cluf.glossarium`, proof owner cluf29); set
+   `SIGN_WITH` to the maintainer nsec before running `zsp publish`.
 
 ## When to release
 
