@@ -78,6 +78,13 @@ would be published:
    if the section is missing), builds `:app:assembleRelease` signed with the
    release keystore, renames the APK to `glossarium-vX.Y.Z.apk`, and creates
    the GitHub release with those notes.
+8. Publish the release on Zapstore with [`zsp publish`](https://github.com/zapstore/zsp),
+   run from the project directory (it contains `zapstore.yaml`). Then run
+   `zsp check` and confirm that the published `versionCode` is the new one.
+   The public indexer follows the repository, but at an undocumented pace and
+   not reliably: do not wait for it, publish every release by hand.
+   The app is not claimed yet (`zsp check` → `listed: false`); the one-time
+   claim (C1) is a maintainer step.
 
 ## When to release
 
