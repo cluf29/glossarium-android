@@ -5,7 +5,9 @@ All notable user-visible changes to Glossarium are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## 1.2.0 — 2027-01-01
+## [Unreleased]
+
+## [1.2.0] - 2027-01-01
 
 ### Added
 
@@ -22,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 **Full Changelog**: https://github.com/cluf29/glossarium-android/compare/v1.1.0...v1.2.0
 
-## 1.1.0 — 2027-01-01
+## [1.1.0] - 2027-01-01
 
 ### Added
 
@@ -46,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - New server fields (`gate`, `locked`) are optional: everything still works
   against a 1.0.x server.
 
-## 1.0.0 — 2027-01-01
+## [1.0.0] - 2027-01-01
 
 ### Added
 
@@ -72,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **Accueil** — gamification block (Coco, level, XP bar, streak, badges) and
   the ready-exam card; everything still works against a 0.1.x server.
 
-## 0.1.1 — 2027-01-01
+## [0.1.1] - 2027-01-01
 
 ### Fixed
 
@@ -82,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   you return to it, and a “I have authorised — continue” button triggers the
   check immediately.
 
-## 0.1.0 — 2027-01-01
+## [0.1.0] - 2027-01-01
 
 First release: the student companion app for Glossarium (Nextcloud).
 

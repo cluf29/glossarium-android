@@ -30,4 +30,5 @@ description: |
   Requires a Nextcloud server with the Glossarium app installed and a notebook
   shared by a parent or teacher. No ads, no analytics, no tracking. Open
   source under AGPL-3.0-only.
+release_notes: ./CHANGELOG.md
 metadata_sources: [fastlane, github]
