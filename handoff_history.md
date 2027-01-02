@@ -8,3 +8,9 @@
   token chiffré, R8, actions CI épinglées). Historique réécrit (note keystore
   et identifiants retirés). Runner self-hosted `glossarium-vth` enregistré
   sur agent-vth — la CI publie la release signée (v1.2.0). Dependabot retiré.
+- 2027-01-02 : claim Zapstore C1 signé (cluf29, nsec hors dépôt), `zsp check`
+  confirme `published_version_code: 5`. Puis v1.3.0 (examen sans Écouter ni
+  lecture auto TTS avant la réponse ; l'écoute reste l'indice du feedback ;
+  session quotidienne inchangée), 168 tests JVM, versionCode 6, release
+  signée `glossarium-v1.3.0.apk` publiée par la CI, Zapstore publié
+  (`published_version_code: 6`).

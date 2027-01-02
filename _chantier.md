@@ -1,8 +1,8 @@
 ---
 statut: actif
-prochaine_action: "Faire tester la v1.2.0 (rappel quotidien, dictée) à Lucas"
-maj: 2027-01-01
-session:
+prochaine_action: "Faire tester la v1.3.0 (examen sans Écouter avant la réponse) à Lucas"
+maj: 2027-01-02
+session: ses_d2a9e8665ffersnRx2qFXap5YI
 ---
 
 # Chantier glossarium-mobile
@@ -77,6 +77,15 @@ anglais-français, répétition espacée). Décision Lucas 2027-01-01 :
   https://zapstore.dev/apps/ch.cluf.glossarium. Les prochaines releases se
   publient avec `SIGN_WITH="$(cat ~/.config/glossarium/nostr.nsec)" zsp
   publish --skip-preview` puis `zsp check`.
+- **v1.3.0 (2027-01-02)** : en examen uniquement, plus de bouton Écouter sur
+  l'énoncé ni de lecture automatique TTS à l'apparition de la question ;
+  l'instruction de dictée devient une saisie sans « Écoute » ; l'écoute du mot
+  reste l'indice dans le feedback après la réponse (et dans le résumé). Session
+  quotidienne inchangée. Logique extraite dans `QuestionHints` (8 tests JVM
+  ajoutés, 168 tests JVM verts), versionCode 6. Release `v1.3.0` publiée par
+  la CI (`Signed release` sur `glossarium-vth`) — APK signé
+  `glossarium-v1.3.0.apk` (1,9 Mo), commit `a42b6f7`. Zapstore :
+  `zsp publish` + `zsp check` → `listed: true`, `published_version_code: 6`.
 
 ## Références
 
